@@ -231,7 +231,7 @@ export default function ProfilePage() {
           <div className="grid grid-cols-2 gap-3">
             <Button
               variant={user.planningMode === "guided" ? "default" : "outline"}
-              className="h-auto py-3 flex-col gap-1"
+              className="h-auto md:h-auto py-3 flex-col gap-1"
               onClick={() => handleModeSwitch("guided")}
               disabled={isPending}
             >
@@ -240,7 +240,7 @@ export default function ProfilePage() {
             </Button>
             <Button
               variant={user.planningMode === "manual" ? "default" : "outline"}
-              className="h-auto py-3 flex-col gap-1"
+              className="h-auto md:h-auto py-3 flex-col gap-1"
               onClick={() => handleModeSwitch("manual")}
               disabled={isPending}
             >

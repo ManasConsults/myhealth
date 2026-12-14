@@ -213,10 +213,10 @@ export function ExportForAI() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <Button className="min-h-11 gap-1.5" onClick={handleCopy} disabled={!canExport}>
+          <Button className="gap-1.5" onClick={handleCopy} disabled={!canExport}>
             <Copy className="w-4 h-4" />{busy ? "Preparing…" : "Copy"}
           </Button>
-          <Button variant="outline" className="min-h-11 gap-1.5" onClick={handleDownload} disabled={!canExport}>
+          <Button variant="outline" className="gap-1.5" onClick={handleDownload} disabled={!canExport}>
             <Download className="w-4 h-4" />Download .md
           </Button>
         </div>

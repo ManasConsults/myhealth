@@ -97,8 +97,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Main area — offset accounts for sidebar width (14rem) + its margins (1.5rem) + gap */}
-      <div className="flex-1 flex flex-col md:ml-64">
+      {/* Main area — offset accounts for sidebar width (14rem) + its margins (1.5rem) + gap.
+          min-w-0 stops one wide child (table, chip row) from stretching every page past the screen. */}
+      <div className="flex-1 min-w-0 flex flex-col md:ml-64">
         {/* Mobile top bar */}
         <header className="md:hidden flex items-center justify-between px-4 py-3 border-b bg-card/80 backdrop-blur-sm sticky top-0 z-10">
           <div className="flex items-center gap-2">

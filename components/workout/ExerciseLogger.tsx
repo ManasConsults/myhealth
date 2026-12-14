@@ -592,10 +592,10 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                 </Button>
               ) : (
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <Button type="submit" variant="outline" className="min-h-11 sm:flex-1" disabled={isPending}>
+                  <Button type="submit" variant="outline" className="sm:flex-1" disabled={isPending}>
                     {isPending ? "Saving…" : "Save"}
                   </Button>
-                  <Button type="button" className="min-h-11 sm:flex-1 gap-1.5" onClick={handleEditSaveAndComplete} disabled={isPending}>
+                  <Button type="button" className="sm:flex-1 gap-1.5" onClick={handleEditSaveAndComplete} disabled={isPending}>
                     <CheckCircle2 className="w-4 h-4" />Save &amp; mark done
                   </Button>
                 </div>
@@ -606,7 +606,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
         {/* ── Plan log sheet ─────────────────────────────────── */}
         <Sheet open={planOpen} onOpenChange={setPlanOpen}>
-          <SheetContent className="w-full sm:max-w-lg flex flex-col gap-0 p-0">
+          <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg flex flex-col gap-0 p-0">
             <SheetHeader className="px-5 pt-5 pb-4 border-b shrink-0">
               <SheetTitle>Log from Plan</SheetTitle>
             </SheetHeader>
@@ -709,7 +709,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
         {/* ── Copy from day sheet ─────────────────────────────── */}
         <Sheet open={copyOpen} onOpenChange={setCopyOpen}>
-          <SheetContent className="w-full sm:max-w-lg flex flex-col gap-0 p-0">
+          <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg flex flex-col gap-0 p-0">
             <SheetHeader className="px-5 pt-5 pb-4 border-b shrink-0">
               <SheetTitle>Copy from another day</SheetTitle>
             </SheetHeader>

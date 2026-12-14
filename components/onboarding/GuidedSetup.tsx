@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { saveGuidedProfile } from "@/lib/actions";
 import { useAuth } from "@/lib/auth-context";
-import { ActivityLevel, BiologicalSex, Goal, PhysicalMetrics, TDEEFormula } from "@/lib/types";
+import { ActivityLevel, BiologicalSex, Goal, GOAL_LABELS, PhysicalMetrics, TDEEFormula } from "@/lib/types";
 import { calcMacros, calcTDEE } from "@/lib/calculations";
 
 interface Props {
@@ -16,6 +16,17 @@ interface Props {
   onComplete: () => void;
   initialValues?: PhysicalMetrics;
 }
+
+// Passed to Select as `items` so the trigger shows the label, not the stored value
+const SEX_LABELS: Record<BiologicalSex, string> = { male: "Male", female: "Female" };
+
+const ACTIVITY_OPTIONS: Record<ActivityLevel, string> = {
+  sedentary: "Sedentary (desk job)",
+  light: "Light (1–3x/week)",
+  moderate: "Moderate (3–5x/week)",
+  active: "Active (6–7x/week)",
+  very_active: "Very Active (athlete)",
+};
 
 export function GuidedSetup({ formula, onComplete, initialValues }: Props) {
   const { user, refreshUser } = useAuth();
@@ -71,11 +82,10 @@ export function GuidedSetup({ formula, onComplete, initialValues }: Props) {
 
       <div className="space-y-1.5">
         <Label>Biological Sex</Label>
-        <Select value={biologicalSex} onValueChange={(v) => setBiologicalSex(v as BiologicalSex)}>
+        <Select items={SEX_LABELS} value={biologicalSex} onValueChange={(v) => setBiologicalSex(v as BiologicalSex)}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="male">Male</SelectItem>
-            <SelectItem value="female">Female</SelectItem>
+            {(Object.keys(SEX_LABELS) as BiologicalSex[]).map((k) => <SelectItem key={k} value={k}>{SEX_LABELS[k]}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -83,25 +93,19 @@ export function GuidedSetup({ formula, onComplete, initialValues }: Props) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label>Goal</Label>
-          <Select value={goal} onValueChange={(v) => setGoal(v as Goal)}>
+          <Select items={GOAL_LABELS} value={goal} onValueChange={(v) => setGoal(v as Goal)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="weight_loss">Weight Loss</SelectItem>
-              <SelectItem value="muscle_gain">Muscle Gain</SelectItem>
-              <SelectItem value="maintenance">Maintenance</SelectItem>
+              {(Object.keys(GOAL_LABELS) as Goal[]).map((k) => <SelectItem key={k} value={k}>{GOAL_LABELS[k]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
           <Label>Activity Level</Label>
-          <Select value={activityLevel} onValueChange={(v) => setActivityLevel(v as ActivityLevel)}>
+          <Select items={ACTIVITY_OPTIONS} value={activityLevel} onValueChange={(v) => setActivityLevel(v as ActivityLevel)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="sedentary">Sedentary (desk job)</SelectItem>
-              <SelectItem value="light">Light (1–3x/week)</SelectItem>
-              <SelectItem value="moderate">Moderate (3–5x/week)</SelectItem>
-              <SelectItem value="active">Active (6–7x/week)</SelectItem>
-              <SelectItem value="very_active">Very Active (athlete)</SelectItem>
+              {(Object.keys(ACTIVITY_OPTIONS) as ActivityLevel[]).map((k) => <SelectItem key={k} value={k}>{ACTIVITY_OPTIONS[k]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

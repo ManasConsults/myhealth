@@ -219,11 +219,11 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Quick actions */}
+      {/* Quick actions — icon stacks above the text on narrow phones so labels don't wrap word by word; h-full keeps both cards equal height */}
       <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "500ms" }}>
-        <button onClick={() => router.push("/dashboard/nutrition")} className="text-left w-full">
-          <Card>
-            <CardContent className="flex items-center gap-3 py-4">
+        <button onClick={() => router.push("/dashboard/nutrition")} className="text-left w-full h-full">
+          <Card className="h-full justify-center">
+            <CardContent className="flex flex-col items-start sm:flex-row sm:items-center gap-3 py-4">
               <div className="p-2 rounded-xl bg-green-500/10 shrink-0">
                 <Apple className="w-5 h-5 text-green-500" />
               </div>
@@ -234,9 +234,9 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
         </button>
-        <button onClick={() => router.push("/dashboard/workout")} className="text-left w-full">
-          <Card>
-            <CardContent className="flex items-center gap-3 py-4">
+        <button onClick={() => router.push("/dashboard/workout")} className="text-left w-full h-full">
+          <Card className="h-full justify-center">
+            <CardContent className="flex flex-col items-start sm:flex-row sm:items-center gap-3 py-4">
               <div className="p-2 rounded-xl bg-violet-500/10 shrink-0">
                 <Dumbbell className="w-5 h-5 text-violet-500" />
               </div>
