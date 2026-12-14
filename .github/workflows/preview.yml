@@ -96,6 +96,7 @@ jobs:
         env:
           BASE_URL: ${{ needs.deploy.outputs.url }}
           DATABASE_URL: ${{ secrets.DATABASE_URL_PREVIEW }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
 
       - name: Upload Playwright report
         if: always()

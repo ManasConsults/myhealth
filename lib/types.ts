@@ -183,7 +183,33 @@ export const GOAL_LABELS: Record<Goal, string> = {
   maintenance: "Maintenance",
 };
 
-export const FOOD_UNIT_OPTIONS = ["g", "oz", "ml", "piece", "slice", "serving", "cup", "tbsp", "tsp"] as const;
+export const EXPORT_SECTIONS = ["workouts", "nutrition", "water", "plans", "profile"] as const;
+export type ExportSection = typeof EXPORT_SECTIONS[number];
+
+export const EXPORT_SECTION_LABELS: Record<ExportSection, string> = {
+  workouts: "Workouts",
+  nutrition: "Nutrition",
+  water: "Water",
+  plans: "Plans",
+  profile: "Profile & targets",
+};
+
+// Keeps an export small enough for AI tools to read in one go
+export const EXPORT_MAX_DAYS = 365;
+
+export interface ExportOptions {
+  from: string; // YYYY-MM-DD
+  to: string;   // YYYY-MM-DD
+  sections: ExportSection[];
+  includePrompt: boolean;
+}
+
+export interface ExportResult {
+  markdown: string | null; // null when the selection contains nothing to export
+  daysWithData: number;
+}
+
+export const FOOD_UNIT_OPTIONS =["g", "oz", "ml", "piece", "slice", "serving", "cup", "tbsp", "tsp"] as const;
 export type FoodUnit = typeof FOOD_UNIT_OPTIONS[number];
 
 // Fixed gram conversion for weight/volume units — no per-unit input needed

@@ -11,6 +11,7 @@ import { GuidedSetup } from "@/components/onboarding/GuidedSetup";
 import { ManualSetup } from "@/components/onboarding/ManualSetup";
 import { ColorPicker } from "@/components/ColorPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ExportForAI } from "@/components/ExportForAI";
 import { useAuth } from "@/lib/auth-context";
 import { fetchSettings, setPlanningMode, updateFullName } from "@/lib/actions";
 import { ActivityLevel, GlobalSettings, GOAL_LABELS, PlanningMode } from "@/lib/types";
@@ -249,6 +250,8 @@ export default function ProfilePage() {
           </div>
         </CardContent>
       </Card>
+
+      <ExportForAI />
 
       {/* Appearance */}
       <Card>
