@@ -189,6 +189,17 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     });
   }
 
+  function handleEditSaveAndComplete() {
+    if (!editEntry) return;
+    const { id, date, exerciseName: name } = editEntry;
+    startTransition(async () => {
+      await updateWorkoutLogEntry(id, editSets);
+      await setWorkoutExerciseCompleted(date, name, true);
+      setEditEntry(null);
+      onUpdate();
+    });
+  }
+
   function addEditSet() {
     setEditSets((p) => [...p, { setNumber: p.length + 1, reps: 10, weight: 60 }]);
   }
@@ -361,7 +372,9 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     })
     .sort((a, b) => Number(a.completed) - Number(b.completed));
 
-  const timerRunning = groupedList.some((g) => g.startedAt && !g.endedAt);
+  const editCompleted = groupedList.find((g) => g.name === editEntry?.exerciseName)?.completed ?? false;
+
+  const timerRunning =groupedList.some((g) => g.startedAt && !g.endedAt);
   const now = useNow(timerRunning);
   const timing = dayTiming(filteredLog, now);
 
@@ -573,9 +586,20 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                   <Plus className="w-3.5 h-3.5" />Add Set
                 </Button>
               </div>
-              <Button type="submit" className="w-full" disabled={isPending}>
-                {isPending ? "Saving…" : "Save"}
-              </Button>
+              {editCompleted ? (
+                <Button type="submit" className="w-full" disabled={isPending}>
+                  {isPending ? "Saving…" : "Save"}
+                </Button>
+              ) : (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Button type="submit" variant="outline" className="min-h-11 sm:flex-1" disabled={isPending}>
+                    {isPending ? "Saving…" : "Save"}
+                  </Button>
+                  <Button type="button" className="min-h-11 sm:flex-1 gap-1.5" onClick={handleEditSaveAndComplete} disabled={isPending}>
+                    <CheckCircle2 className="w-4 h-4" />Save &amp; mark done
+                  </Button>
+                </div>
+              )}
             </form>
           </DialogContent>
         </Dialog>
