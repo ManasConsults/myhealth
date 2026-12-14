@@ -79,7 +79,7 @@ export function FeedbackDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-full">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4" />
@@ -127,6 +127,7 @@ export function FeedbackDialog({ open, onOpenChange }: Props) {
                 <div className="space-y-1.5">
                   <Label htmlFor="fb-category">Category</Label>
                   <Select
+                    items={FEEDBACK_CATEGORY_LABELS}
                     value={category}
                     onValueChange={(v) => setCategory(v as FeedbackCategory)}
                   >

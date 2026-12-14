@@ -7,13 +7,24 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { saveManualProfile } from "@/lib/actions";
 import { useAuth } from "@/lib/auth-context";
-import { ActivityLevel, BiologicalSex, Goal, MacroTargets, PhysicalMetrics } from "@/lib/types";
+import { ActivityLevel, BiologicalSex, Goal, GOAL_LABELS, MacroTargets, PhysicalMetrics } from "@/lib/types";
 
 interface Props {
   onComplete: () => void;
   initialValues?: PhysicalMetrics;
   initialTargets?: MacroTargets;
 }
+
+// Passed to Select as `items` so the trigger shows the label, not the stored value
+const SEX_LABELS: Record<BiologicalSex, string> = { male: "Male", female: "Female" };
+
+const ACTIVITY_OPTIONS: Record<ActivityLevel, string> = {
+  sedentary: "Sedentary",
+  light: "Light",
+  moderate: "Moderate",
+  active: "Active",
+  very_active: "Very Active",
+};
 
 export function ManualSetup({ onComplete, initialValues, initialTargets }: Props) {
   const { user, refreshUser } = useAuth();
@@ -74,11 +85,10 @@ export function ManualSetup({ onComplete, initialValues, initialTargets }: Props
 
       <div className="space-y-1.5">
         <Label>Biological Sex</Label>
-        <Select value={biologicalSex} onValueChange={(v) => setBiologicalSex(v as BiologicalSex)}>
+        <Select items={SEX_LABELS} value={biologicalSex} onValueChange={(v) => setBiologicalSex(v as BiologicalSex)}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="male">Male</SelectItem>
-            <SelectItem value="female">Female</SelectItem>
+            {(Object.keys(SEX_LABELS) as BiologicalSex[]).map((k) => <SelectItem key={k} value={k}>{SEX_LABELS[k]}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -86,25 +96,19 @@ export function ManualSetup({ onComplete, initialValues, initialTargets }: Props
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label>Goal</Label>
-          <Select value={goal} onValueChange={(v) => setGoal(v as Goal)}>
+          <Select items={GOAL_LABELS} value={goal} onValueChange={(v) => setGoal(v as Goal)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="weight_loss">Weight Loss</SelectItem>
-              <SelectItem value="muscle_gain">Muscle Gain</SelectItem>
-              <SelectItem value="maintenance">Maintenance</SelectItem>
+              {(Object.keys(GOAL_LABELS) as Goal[]).map((k) => <SelectItem key={k} value={k}>{GOAL_LABELS[k]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
           <Label>Activity Level</Label>
-          <Select value={activityLevel} onValueChange={(v) => setActivityLevel(v as ActivityLevel)}>
+          <Select items={ACTIVITY_OPTIONS} value={activityLevel} onValueChange={(v) => setActivityLevel(v as ActivityLevel)}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="sedentary">Sedentary</SelectItem>
-              <SelectItem value="light">Light</SelectItem>
-              <SelectItem value="moderate">Moderate</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="very_active">Very Active</SelectItem>
+              {(Object.keys(ACTIVITY_OPTIONS) as ActivityLevel[]).map((k) => <SelectItem key={k} value={k}>{ACTIVITY_OPTIONS[k]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

@@ -342,7 +342,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
   const selectedPlan = plans.find((p) => p.id === selectedPlanId);
 
   return (
-    <div className="flex flex-col lg:flex-row gap-4 items-start">
+    <div className="flex flex-col lg:flex-row gap-4 lg:items-start">
 
       {/* ── Left: log ──────────────────────────────────────────── */}
       <div className="flex-1 min-w-0 space-y-4">
@@ -396,7 +396,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
               const pct = Math.min(100, Math.round((m.consumed / m.target) * 100));
               return (
                 <div key={m.label} className="rounded-xl border bg-card px-3 py-2.5 space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-1">
                     <p className="text-xs text-muted-foreground">{m.label}</p>
                     <p className={`text-xs font-semibold ${m.cls}`}>{m.consumed}<span className="font-normal text-muted-foreground">/{m.target}{m.unit}</span></p>
                   </div>
@@ -757,7 +757,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
 
       {/* ── Log from Plan sheet ─────────────────────────────────── */}
       <Sheet open={planOpen} onOpenChange={setPlanOpen}>
-        <SheetContent className="w-full sm:max-w-lg flex flex-col gap-0 p-0">
+        <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg flex flex-col gap-0 p-0">
           <SheetHeader className="px-5 pt-5 pb-4 border-b shrink-0">
             <SheetTitle>Log from Plan</SheetTitle>
           </SheetHeader>

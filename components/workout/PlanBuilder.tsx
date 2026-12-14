@@ -166,7 +166,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
 
       {/* Sheet */}
       <Sheet open={open} onOpenChange={(o) => { if (!o) setOpen(false); }}>
-        <SheetContent className="w-full sm:max-w-lg flex flex-col gap-0 p-0">
+        <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg flex flex-col gap-0 p-0">
           <SheetHeader className="px-5 pt-5 pb-4 border-b">
             <SheetTitle>{isEditing ? "Edit Plan" : "New Workout Plan"}</SheetTitle>
           </SheetHeader>

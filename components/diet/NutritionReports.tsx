@@ -241,7 +241,8 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
   const maxBarCal = Math.max(...bars.map((b) => b.cal), macroTargets?.calories ?? 0, 1);
   const targetLinePct = macroTargets ? (macroTargets.calories / maxBarCal) * 100 : null;
 
-  const barW = period === "month" ? "w-6" : "w-9";
+  // Bars share the chart width; the minimum keeps month view (30 bars) scrollable rather than squashed on phones
+  const barW = period === "month" ? "flex-1 min-w-6" : "flex-1 min-w-9";
 
   const gapItems: string[] = period !== "year"
     ? dayBars
