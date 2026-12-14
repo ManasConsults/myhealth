@@ -34,6 +34,9 @@ import type {
   WorkoutPlan,
   WorkoutSet,
 } from "./types";
+import type { ExportOptions, ExportResult, ExportSection } from "./types";
+import { EXPORT_MAX_DAYS, EXPORT_SECTIONS, GOAL_LABELS, MEAL_LABELS } from "./types";
+import { formatDuration } from "./utils";
 import type {
   Prisma,
   User as DbUser,
@@ -817,6 +820,205 @@ export async function updateFoodServing(
     where: { fdcId },
     data: { servingUnit, gramsPerServing },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Export for AI
+// ---------------------------------------------------------------------------
+
+const EXPORT_PROMPT =
+  "Here is my training and nutrition log from the MyHealth app. Review my progress, point out patterns " +
+  "(consistency, strength trends, nutrition against my targets) and suggest specific adjustments for the next few weeks.";
+
+// Listing every food item makes long ranges too large for AI tools; past this, days carry totals only
+const EXPORT_FOOD_ITEMS_MAX_DAYS = 90;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+interface Macros { calories: number; protein: number; carbs: number; fat: number }
+
+// UTC parsing so the server's timezone can't shift a calendar date
+function isoDayNumber(iso: string): number {
+  return Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+}
+
+function sumMacros(items: Macros[]): Macros {
+  return items.reduce(
+    (t, e) => ({ calories: t.calories + e.calories, protein: t.protein + e.protein, carbs: t.carbs + e.carbs, fat: t.fat + e.fat }),
+    { calories: 0, protein: 0, carbs: 0, fat: 0 },
+  );
+}
+
+function formatMacros(m: Macros): string {
+  return `${Math.round(m.calories)} kcal · P ${Math.round(m.protein)} g · C ${Math.round(m.carbs)} g · F ${Math.round(m.fat)} g`;
+}
+
+function formatLitres(ml: number): string {
+  return `${(ml / 1000).toFixed(1)} L`;
+}
+
+function formatSets(sets: WorkoutSet[]): string {
+  if (!sets.length) return "no sets";
+  const [first] = sets;
+  if (sets.every((s) => s.reps === first.reps && s.weight === first.weight)) {
+    return `${sets.length}×${first.reps} @ ${first.weight} kg`;
+  }
+  return `${sets.map((s) => `${s.reps} @ ${s.weight}`).join(", ")} kg`;
+}
+
+function exerciseGroups(entries: WorkoutLogEntry[]): Map<string, WorkoutLogEntry[]> {
+  const groups = new Map<string, WorkoutLogEntry[]>();
+  for (const e of entries) groups.set(e.exerciseName, [...(groups.get(e.exerciseName) ?? []), e]);
+  return groups;
+}
+
+// Times are written to every entry of an exercise at once, so any fully timed entry speaks for the group
+function exerciseMs(group: WorkoutLogEntry[]): number {
+  const timed = group.find((e) => e.startedAt && e.endedAt);
+  return timed ? Math.max(0, Date.parse(timed.endedAt!) - Date.parse(timed.startedAt!)) : 0;
+}
+
+function formatWorkoutDay(entries: WorkoutLogEntry[]): string[] {
+  const lines: string[] = [];
+  let totalMs = 0;
+  for (const [name, group] of exerciseGroups(entries)) {
+    const ms = exerciseMs(group);
+    totalMs += ms;
+    const done = group.every((e) => e.completed) ? " · done" : "";
+    const time = ms > 0 ? ` · ${formatDuration(ms)}` : "";
+    lines.push(`- ${name}: ${formatSets(group.flatMap((e) => e.sets))}${done}${time}`);
+  }
+  return [`**Workout${totalMs > 0 ? ` (${formatDuration(totalMs)})` : ""}**`, ...lines];
+}
+
+function formatMealItems(entries: FoodEntry[]): string[] {
+  return (Object.keys(MEAL_LABELS) as MealType[])
+    .map((meal) => [meal, entries.filter((e) => e.mealType === meal)] as const)
+    .filter(([, items]) => items.length > 0)
+    .map(([meal, items]) => `- ${MEAL_LABELS[meal]}: ${items.map((i) => `${i.name} ${Math.round(i.calories)} kcal`).join(", ")}`);
+}
+
+function formatProfile(profile: UserProfile): string[] {
+  const lines: string[] = [];
+  const m = profile.metrics;
+  if (m) {
+    lines.push(
+      `Age ${m.age} · ${m.biologicalSex === "male" ? "Male" : "Female"} · ${m.height} cm · ${m.weight} kg · ` +
+      `Goal: ${GOAL_LABELS[m.goal]} · Activity: ${m.activityLevel.replace("_", " ")}`,
+    );
+  }
+  if (profile.macroTargets) lines.push(`Daily targets: ${formatMacros(profile.macroTargets)}`);
+  return lines;
+}
+
+function formatPlans(workoutPlans: WorkoutPlan[], nutritionPlans: NutritionPlan[]): string[] {
+  const lines: string[] = [];
+  for (const plan of workoutPlans) {
+    lines.push(`### Workout plan: ${plan.name}`);
+    for (const day of plan.days) {
+      lines.push(`- ${day.day}${day.label ? ` (${day.label})` : ""}: ${day.exercises.join(", ") || "rest"}`);
+    }
+    lines.push("");
+  }
+  for (const plan of nutritionPlans) {
+    lines.push(`### Nutrition plan: ${plan.name}`);
+    for (const meal of plan.meals) {
+      if (!meal.foods.length) continue;
+      lines.push(`- ${MEAL_LABELS[meal.type]}: ${meal.foods.map((f) => `${f.name} ${Math.round(f.calories)} kcal`).join(", ")}`);
+    }
+    lines.push(`- Total: ${formatMacros(sumMacros(plan.meals.flatMap((meal) => meal.foods)))}`);
+    lines.push("");
+  }
+  return lines;
+}
+
+export async function exportDataForAI(options: ExportOptions): Promise<ExportResult> {
+  const userId = await requireAuth();
+  const { from, to, includePrompt } = options;
+  if (!ISO_DATE.test(from) || !ISO_DATE.test(to) || from > to) throw new Error("Invalid date range");
+  const spanDays = isoDayNumber(to) - isoDayNumber(from) + 1;
+  if (spanDays > EXPORT_MAX_DAYS) throw new Error(`Range is limited to ${EXPORT_MAX_DAYS} days`);
+  const sections = new Set<ExportSection>(options.sections.filter((s) => (EXPORT_SECTIONS as readonly string[]).includes(s)));
+
+  const inRange = { userId, date: { gte: from, lte: to } };
+  const order = [{ date: "asc" as const }, { createdAt: "asc" as const }];
+  const [user, workoutRows, foodRows, waterRows, workoutPlanRows, nutritionPlanRows] = await Promise.all([
+    sections.has("profile") ? prisma.user.findUnique({ where: { id: userId } }) : null,
+    sections.has("workouts") ? prisma.workoutLogEntry.findMany({ where: inRange, orderBy: order }) : [],
+    sections.has("nutrition") ? prisma.foodEntry.findMany({ where: inRange, orderBy: order }) : [],
+    sections.has("water") ? prisma.waterEntry.findMany({ where: inRange, orderBy: order }) : [],
+    sections.has("plans") ? prisma.workoutPlan.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }) : [],
+    sections.has("plans") ? prisma.nutritionPlan.findMany({ where: { userId }, orderBy: { createdAt: "desc" } }) : [],
+  ]);
+  const workouts = workoutRows.map(toWorkoutLogEntry);
+  const food = foodRows.map(toFoodEntry);
+  const water = waterRows.map(toWaterEntry);
+
+  const profileLines = user ? formatProfile(toUserProfile(user)) : [];
+  const planLines = formatPlans(workoutPlanRows.map(toWorkoutPlan), nutritionPlanRows.map(toNutritionPlan));
+  const dates = [...new Set([...workouts, ...food, ...water].map((e) => e.date))].sort();
+
+  if (!dates.length && !profileLines.length && !planLines.length) return { markdown: null, daysWithData: 0 };
+
+  const out: string[] = [];
+  if (includePrompt) out.push(EXPORT_PROMPT, "", "---", "");
+  out.push(
+    `# MyHealth export · ${from} → ${to}`,
+    "Units: weight kg, height cm, energy kcal, macros g, water L. Sets are written as sets×reps @ weight.",
+    "",
+  );
+
+  if (profileLines.length) out.push("## Profile & targets", ...profileLines, "");
+
+  const summary: string[] = [];
+  if (sections.has("workouts")) {
+    const workoutDates = [...new Set(workouts.map((e) => e.date))];
+    // Grouped per day because the same exercise name on different days is a separate session
+    const totalMs = workoutDates
+      .flatMap((d) => [...exerciseGroups(workouts.filter((e) => e.date === d)).values()])
+      .reduce((sum, group) => sum + exerciseMs(group), 0);
+    summary.push(`- Workout days: ${workoutDates.length} of ${spanDays}${totalMs > 0 ? ` · total gym time ${formatDuration(totalMs)}` : ""}`);
+  }
+  if (sections.has("nutrition")) {
+    const foodDays = new Set(food.map((e) => e.date)).size;
+    if (foodDays) {
+      const t = sumMacros(food);
+      const avg = { calories: t.calories / foodDays, protein: t.protein / foodDays, carbs: t.carbs / foodDays, fat: t.fat / foodDays };
+      summary.push(`- Average per logged day (${foodDays} days): ${formatMacros(avg)}`);
+    } else {
+      summary.push("- No food logged in this range");
+    }
+  }
+  if (sections.has("water")) {
+    const waterDays = new Set(water.map((e) => e.date)).size;
+    summary.push(waterDays
+      ? `- Average water per logged day (${waterDays} days): ${formatLitres(water.reduce((s, e) => s + e.amountMl, 0) / waterDays)}`
+      : "- No water logged in this range");
+  }
+  if (summary.length) out.push("## Summary", ...summary, "");
+
+  if (planLines.length) out.push("## Plans", "", ...planLines);
+
+  if (dates.length) {
+    const withItems = spanDays <= EXPORT_FOOD_ITEMS_MAX_DAYS;
+    out.push("## Daily log", "");
+    for (const date of dates) {
+      out.push(`### ${date} (${WEEKDAY_SHORT[new Date(`${date}T00:00:00Z`).getUTCDay()]})`);
+      const dayWorkouts = workouts.filter((e) => e.date === date);
+      const dayFood = food.filter((e) => e.date === date);
+      const dayWater = water.filter((e) => e.date === date);
+      if (dayWorkouts.length) out.push(...formatWorkoutDay(dayWorkouts));
+      if (dayFood.length) {
+        out.push(`**Nutrition:** ${formatMacros(sumMacros(dayFood))}`);
+        if (withItems) out.push(...formatMealItems(dayFood));
+      }
+      if (dayWater.length) out.push(`**Water:** ${formatLitres(dayWater.reduce((s, e) => s + e.amountMl, 0))}`);
+      out.push("");
+    }
+  }
+
+  return { markdown: out.join("\n").trimEnd() + "\n", daysWithData: dates.length };
 }
 
 // ---------------------------------------------------------------------------

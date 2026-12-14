@@ -12,6 +12,15 @@ export default defineConfig({
   reporter: [["html", { open: "never" }], ["list"]],
   use: {
     baseURL: remoteUrl ?? "http://localhost:3000",
+    // Preview deployments sit behind Vercel Deployment Protection; without this header every page is Vercel's login
+    ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+      ? {
+          extraHTTPHeaders: {
+            "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+            "x-vercel-set-bypass-cookie": "true",
+          },
+        }
+      : {}),
     trace: "on-first-retry",
   },
   projects: [
