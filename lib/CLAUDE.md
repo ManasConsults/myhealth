@@ -19,6 +19,8 @@
 6. **Auth** is handled by Auth.js v5 (`next-auth@^5.0.0-beta.31`). Config lives in `auth.ts` (root). Route handler at `app/api/auth/[...nextauth]/route.ts`. Route protection in `proxy.ts` (Next.js v16 — NOT `middleware.ts`).
 7. **`useAuth()`** in `lib/auth-context.tsx` wraps Auth.js `useSession()` / `signIn()` / `signOut()`. The hook interface is unchanged — no component rewrites needed when updating auth internals.
 8. **User status flow**: new users default to `status: "pending"`. Only `status: "approved"` users can log in. Admins approve/reject via `approveUser(id)` / `rejectUser(id)` Server Actions.
+9. **Export for AI** (`exportDataForAI`) reads only the signed-in user's data and validates the range server-side: `YYYY-MM-DD` dates, from ≤ to, at most `EXPORT_MAX_DAYS` (365). The Markdown must never contain name, username, email or IDs. It leaves the app as soon as the user pastes it. When a new tracked data type is added, decide whether it belongs in `EXPORT_SECTIONS`.
+10. **Calendar dates** are `YYYY-MM-DD` strings in the user's local timezone (`toLocalISODate`). They compare correctly as strings, so range queries use `{ gte, lte }`. On the server, parse them as UTC (`T00:00:00Z`) so the server's timezone can't shift the day.
 
 ## DB scripts
 

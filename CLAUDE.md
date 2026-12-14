@@ -22,7 +22,12 @@ Full-stack health tracking — Next.js 16 App Router, Tailwind CSS v4, Shadcn UI
 ThemeProvider → ColorThemeProvider → AuthProvider → {children}
 ```
 
-Auth demo users: `member`/`member123`, `admin`/`admin123`.
+Auth demo users (from `npm run db:seed`, which **wipes** the DB; sign in by email): `member@demo.com`/`member123`, `admin@demo.com`/`admin123`.
+
+## Testing & CI
+
+- **e2e:** Playwright in `e2e/`, run with `npm run test:e2e`. It needs the seeded demo users. To verify UI against the local `.env` DB without wiping it, create temporary approved users with a script, then delete them afterwards (ask first).
+- **Preview e2e** runs against the Vercel preview URL and needs the `VERCEL_AUTOMATION_BYPASS_SECRET` repo secret; without it, every test lands on Vercel's login page. See README → CI/CD.
 
 ## Skills
 
