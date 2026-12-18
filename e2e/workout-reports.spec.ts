@@ -9,6 +9,7 @@ config();
 
 const PRESS = "E2E Test Report Press";
 const PLANK = "E2E Test Report Plank";
+const LIGHTER = "E2E Test Report Lighter";
 const TODAY = "E2E Test Report Today";
 
 const lifted = (weight: number, ...reps: number[]): WorkoutSet[] => reps.map((r, i) => ({ setNumber: i + 1, reps: r, weight }));
@@ -35,7 +36,7 @@ async function withDb(run: (client: Client) => Promise<void>) {
 }
 
 const deleteRows = (client: Client) =>
-  client.query(`DELETE FROM "WorkoutLogEntry" WHERE "exerciseName" = ANY($1)`, [[PRESS, PLANK, TODAY]]);
+  client.query(`DELETE FROM "WorkoutLogEntry" WHERE "exerciseName" = ANY($1)`, [[PRESS, PLANK, LIGHTER, TODAY]]);
 
 // Written straight to the database: a trend needs weeks of history the UI can't log quickly
 test.beforeEach(async () => {
@@ -56,6 +57,9 @@ test.beforeEach(async () => {
     for (const daysAgo of [10, 13, 16]) await add(PRESS, daysAgo, lifted(70, 8, 8, 8), pressTarget);
     await add(PLANK, 2, held(45, 40, 35), target("seconds", 30, 45));
     await add(PLANK, 5, held(30, 30, 30), target("seconds", 30, 45));
+    await add(LIGHTER, 1, lifted(90, 8, 8, 8), target("reps", 5, 8));
+    await add(LIGHTER, 3, lifted(100, 5, 5, 4), target("reps", 5, 8));
+    await add(LIGHTER, 6, lifted(95, 5, 5, 5), target("reps", 5, 8));
     await add(TODAY, 0, lifted(50, 8, 8, 8), pressTarget);
   });
 });
@@ -65,13 +69,14 @@ test.afterAll(() => withDb(async (client) => { await deleteRows(client); }));
 test("progression shows the best set, the next step and the latest sessions first", async ({ memberPage: page }) => {
   await page.goto("/dashboard/workout?tab=reports");
   const card = page.getByTestId("exercise-progression");
-  const latest = card.getByTestId("latest-session");
+  const best = card.getByTestId("best-set");
+  const latest = card.getByTestId("last-session");
   const sessions = card.getByTestId("session-list").getByRole("listitem");
 
   await card.getByLabel("Exercise").selectOption(PRESS);
   await expect(latest).toContainText("82.5 kg × 8");
-  await expect(latest).toContainText("Target 3 × 5–8 reps");
-  await expect(latest).toContainText("All 3 sets reached 8 reps. Add weight next time.");
+  await expect(card).toContainText("Target 3 × 5–8 reps");
+  await expect(card).toContainText("All 3 sets reached 8 reps. Add weight next time.");
 
   await expect(sessions).toHaveCount(5);
   await expect(sessions.nth(0)).toContainText("+5.5 kg");
@@ -86,10 +91,15 @@ test("progression shows the best set, the next step and the latest sessions firs
   await expect(points.nth(4)).toHaveAttribute("aria-pressed", "true");
   await expect(card.locator("[aria-live]")).toContainText("77 kg × 8");
 
+  // A lighter last session doesn't replace the best set from an earlier one
+  await card.getByLabel("Exercise").selectOption(LIGHTER);
+  await expect(best).toContainText("100 kg × 5");
+  await expect(latest).toContainText("90 kg × 8");
+
   // Held exercises are measured in seconds
   await card.getByLabel("Exercise").selectOption(PLANK);
   await expect(latest).toContainText("45 s");
-  await expect(latest).toContainText("1 of 3 sets reached 45 s. Keep going until they all do.");
+  await expect(card).toContainText("1 of 3 sets reached 45 s. Keep going until they all do.");
   await expect(sessions.nth(0)).toContainText("3 sets · 120 s");
   await expect(sessions.nth(0)).toContainText("+30 s");
   await expect(card).not.toContainText("kg");

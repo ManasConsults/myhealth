@@ -22,6 +22,12 @@
 9. **Export for AI** (`exportDataForAI`) reads only the signed-in user's data and validates the range server-side: `YYYY-MM-DD` dates, from ≤ to, at most `EXPORT_MAX_DAYS` (365). The Markdown must never contain name, username, email or IDs. It leaves the app as soon as the user pastes it. When a new tracked data type is added, decide whether it belongs in `EXPORT_SECTIONS`.
 10. **Calendar dates** are `YYYY-MM-DD` strings in the user's local timezone (`toLocalISODate`). They compare correctly as strings, so range queries use `{ gte, lte }`. On the server, parse them as UTC (`T00:00:00Z`) so the server's timezone can't shift the day.
 
+11. **Workout plans** — targets live on `PlanExercise.prescription`. Array order is the training order. Superset partners share a `supersetGroup` and must be next to each other; `regroup()` in `PlanBuilder` renumbers groups after every change.
+12. **Logged prescriptions are copies.** Logging from a plan stores a `LoggedPrescription` on the entry, so never look up the current plan to explain past workouts.
+13. **Timed exercises** set `seconds` on each set (with `reps: 0`). Use `formatSet` / `formatTarget` to show them, and never rank seconds against reps.
+14. **Workout reports** count today's entries only when `completed`, because logging from a plan fills in sets before they're done. Past days always count in full. Gym time counts every finished timer, done or not.
+15. **Prisma CLI connection**: `prisma.config.ts` strips `-pooler` from Neon URLs, since migrations need a direct connection. `lib/db.ts` keeps the pooled URL.
+
 ## DB scripts
 
 ```bash

@@ -27,6 +27,11 @@ Auth demo users (from `npm run db:seed`, which **wipes** the DB; sign in by emai
 ## Testing & CI
 
 - **e2e:** Playwright in `e2e/`, run with `npm run test:e2e`. It needs the seeded demo users. To verify UI against the local `.env` DB without wiping it, create temporary approved users with a script, then delete them afterwards (ask first).
+- **Before running e2e**, check which database `.env` points to: each run deletes what the demo member logged today. Never run two suites at once, as they share that account.
+- **Deleting in a test** goes through the confirm dialog: use `confirmDelete(page)` from `e2e/fixtures/confirm-delete.ts`.
+- **Tests that need history** (e.g. reports) insert dated rows with `pg`; see `e2e/workout-reports.spec.ts`. Name exercises `E2E Test…` so global setup cleans them up.
+- **ESLint ignores `e2e/`**; `npm run typecheck` still covers it.
+- **Styles not changing?** Turbopack can serve a stale stylesheet. Stop the dev server, delete `.next/dev` and restart.
 - **Preview e2e** runs against the Vercel preview URL and needs the `VERCEL_AUTOMATION_BYPASS_SECRET` repo secret; without it, every test lands on Vercel's login page. See README → CI/CD.
 
 ## Skills
