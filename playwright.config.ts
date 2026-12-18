@@ -9,6 +9,9 @@ export default defineConfig({
   fullyParallel: false,
   retries: remoteUrl ? 1 : 0,
   workers: 1,
+  // Preview sites add cold starts and a network round trip to every action
+  timeout: remoteUrl ? 90_000 : 30_000,
+  expect: { timeout: remoteUrl ? 15_000 : 5_000 },
   reporter: [["html", { open: "never" }], ["list"]],
   use: {
     baseURL: remoteUrl ?? "http://localhost:3000",

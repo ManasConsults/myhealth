@@ -145,6 +145,38 @@ export interface WorkoutSet {
   setNumber: number;
   reps: number;
   weight: number; // kg
+  seconds?: number; // held time, for exercises targeted in seconds instead of reps
+}
+
+export interface ExerciseTarget {
+  unit: "reps" | "seconds";
+  min: number;
+  max: number;
+  perSide?: boolean;
+}
+
+export interface ExercisePrescription {
+  sets: number;
+  target: ExerciseTarget;
+  restSeconds?: { min: number; max: number };
+  notes?: string;
+  setNotes?: string[]; // by set position; "" where a set has no note
+}
+
+export interface PlanExercise {
+  name: string;
+  prescription?: ExercisePrescription;
+  alternatives?: Array<{ name: string; target?: ExerciseTarget }>; // target only when it differs, e.g. plank for knee raises
+  supersetGroup?: string; // exercises sharing a value within a day are done back to back
+}
+
+// What the plan said when the exercise was logged — a copy, so later plan edits leave history alone
+export interface LoggedPrescription {
+  planName: string;
+  planNotes?: string;
+  dayNotes?: string;
+  supersetWith?: string[];
+  exercise?: ExercisePrescription;
 }
 
 export interface WorkoutLogEntry {
@@ -154,6 +186,7 @@ export interface WorkoutLogEntry {
   exerciseId: string;
   exerciseName: string;
   sets: WorkoutSet[];
+  prescription?: LoggedPrescription;
   completed: boolean;
   startedAt?: string; // ISO timestamp — shared by every entry for this exercise on this date
   endedAt?: string;   // ISO timestamp — set when the exercise is marked done
@@ -162,7 +195,8 @@ export interface WorkoutLogEntry {
 export interface WorkoutDay {
   day: string; // e.g. "Monday", "Push Day"
   label?: string; // e.g. "Chest", "Leg Day", "Pull"
-  exercises: string[]; // exercise names
+  notes?: string;
+  exercises: PlanExercise[];
 }
 
 export interface WorkoutPlan {
@@ -170,6 +204,7 @@ export interface WorkoutPlan {
   userId: string;
   name: string;
   days: WorkoutDay[];
+  notes?: string; // guidance for the whole plan: progression, warm-up, deloads
   createdAt: string;
 }
 

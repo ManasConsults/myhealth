@@ -32,7 +32,7 @@ test.describe("Export for AI", () => {
     await page.goto("/dashboard/profile");
     await page.getByRole("button", { name: "Custom" }).click();
     await page.getByLabel("From").fill("2026-01-10");
-    await page.getByLabel("To").fill("2026-01-05");
+    await page.getByLabel("To", { exact: true }).fill("2026-01-05");
     await expect(page.getByText("From must be on or before To.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy" })).toBeDisabled();
   });

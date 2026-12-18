@@ -28,6 +28,7 @@ export type WorkoutPlanMinAggregateOutputType = {
   id: string | null
   userId: string | null
   name: string | null
+  notes: string | null
   createdAt: Date | null
 }
 
@@ -35,6 +36,7 @@ export type WorkoutPlanMaxAggregateOutputType = {
   id: string | null
   userId: string | null
   name: string | null
+  notes: string | null
   createdAt: Date | null
 }
 
@@ -43,6 +45,7 @@ export type WorkoutPlanCountAggregateOutputType = {
   userId: number
   name: number
   days: number
+  notes: number
   createdAt: number
   _all: number
 }
@@ -52,6 +55,7 @@ export type WorkoutPlanMinAggregateInputType = {
   id?: true
   userId?: true
   name?: true
+  notes?: true
   createdAt?: true
 }
 
@@ -59,6 +63,7 @@ export type WorkoutPlanMaxAggregateInputType = {
   id?: true
   userId?: true
   name?: true
+  notes?: true
   createdAt?: true
 }
 
@@ -67,6 +72,7 @@ export type WorkoutPlanCountAggregateInputType = {
   userId?: true
   name?: true
   days?: true
+  notes?: true
   createdAt?: true
   _all?: true
 }
@@ -148,6 +154,7 @@ export type WorkoutPlanGroupByOutputType = {
   userId: string
   name: string
   days: runtime.JsonValue
+  notes: string | null
   createdAt: Date
   _count: WorkoutPlanCountAggregateOutputType | null
   _min: WorkoutPlanMinAggregateOutputType | null
@@ -177,6 +184,7 @@ export type WorkoutPlanWhereInput = {
   userId?: Prisma.StringFilter<"WorkoutPlan"> | string
   name?: Prisma.StringFilter<"WorkoutPlan"> | string
   days?: Prisma.JsonFilter<"WorkoutPlan">
+  notes?: Prisma.StringNullableFilter<"WorkoutPlan"> | string | null
   createdAt?: Prisma.DateTimeFilter<"WorkoutPlan"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }
@@ -186,6 +194,7 @@ export type WorkoutPlanOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   days?: Prisma.SortOrder
+  notes?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
 }
@@ -198,6 +207,7 @@ export type WorkoutPlanWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.StringFilter<"WorkoutPlan"> | string
   name?: Prisma.StringFilter<"WorkoutPlan"> | string
   days?: Prisma.JsonFilter<"WorkoutPlan">
+  notes?: Prisma.StringNullableFilter<"WorkoutPlan"> | string | null
   createdAt?: Prisma.DateTimeFilter<"WorkoutPlan"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }, "id">
@@ -207,6 +217,7 @@ export type WorkoutPlanOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   days?: Prisma.SortOrder
+  notes?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.WorkoutPlanCountOrderByAggregateInput
   _max?: Prisma.WorkoutPlanMaxOrderByAggregateInput
@@ -221,6 +232,7 @@ export type WorkoutPlanScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringWithAggregatesFilter<"WorkoutPlan"> | string
   name?: Prisma.StringWithAggregatesFilter<"WorkoutPlan"> | string
   days?: Prisma.JsonWithAggregatesFilter<"WorkoutPlan">
+  notes?: Prisma.StringNullableWithAggregatesFilter<"WorkoutPlan"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"WorkoutPlan"> | Date | string
 }
 
@@ -228,6 +240,7 @@ export type WorkoutPlanCreateInput = {
   id?: string
   name: string
   days: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: string | null
   createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWorkoutPlansInput
 }
@@ -237,6 +250,7 @@ export type WorkoutPlanUncheckedCreateInput = {
   userId: string
   name: string
   days: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: string | null
   createdAt?: Date | string
 }
 
@@ -244,6 +258,7 @@ export type WorkoutPlanUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWorkoutPlansNestedInput
 }
@@ -253,6 +268,7 @@ export type WorkoutPlanUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -261,6 +277,7 @@ export type WorkoutPlanCreateManyInput = {
   userId: string
   name: string
   days: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: string | null
   createdAt?: Date | string
 }
 
@@ -268,6 +285,7 @@ export type WorkoutPlanUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -276,6 +294,7 @@ export type WorkoutPlanUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -294,6 +313,7 @@ export type WorkoutPlanCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
   days?: Prisma.SortOrder
+  notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -301,6 +321,7 @@ export type WorkoutPlanMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -308,6 +329,7 @@ export type WorkoutPlanMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  notes?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -357,6 +379,7 @@ export type WorkoutPlanCreateWithoutUserInput = {
   id?: string
   name: string
   days: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: string | null
   createdAt?: Date | string
 }
 
@@ -364,6 +387,7 @@ export type WorkoutPlanUncheckedCreateWithoutUserInput = {
   id?: string
   name: string
   days: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: string | null
   createdAt?: Date | string
 }
 
@@ -401,6 +425,7 @@ export type WorkoutPlanScalarWhereInput = {
   userId?: Prisma.StringFilter<"WorkoutPlan"> | string
   name?: Prisma.StringFilter<"WorkoutPlan"> | string
   days?: Prisma.JsonFilter<"WorkoutPlan">
+  notes?: Prisma.StringNullableFilter<"WorkoutPlan"> | string | null
   createdAt?: Prisma.DateTimeFilter<"WorkoutPlan"> | Date | string
 }
 
@@ -408,6 +433,7 @@ export type WorkoutPlanCreateManyUserInput = {
   id?: string
   name: string
   days: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: string | null
   createdAt?: Date | string
 }
 
@@ -415,6 +441,7 @@ export type WorkoutPlanUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -422,6 +449,7 @@ export type WorkoutPlanUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -429,6 +457,7 @@ export type WorkoutPlanUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   days?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -439,6 +468,7 @@ export type WorkoutPlanSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   userId?: boolean
   name?: boolean
   days?: boolean
+  notes?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["workoutPlan"]>
@@ -448,6 +478,7 @@ export type WorkoutPlanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   userId?: boolean
   name?: boolean
   days?: boolean
+  notes?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["workoutPlan"]>
@@ -457,6 +488,7 @@ export type WorkoutPlanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   userId?: boolean
   name?: boolean
   days?: boolean
+  notes?: boolean
   createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["workoutPlan"]>
@@ -466,10 +498,11 @@ export type WorkoutPlanSelectScalar = {
   userId?: boolean
   name?: boolean
   days?: boolean
+  notes?: boolean
   createdAt?: boolean
 }
 
-export type WorkoutPlanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "days" | "createdAt", ExtArgs["result"]["workoutPlan"]>
+export type WorkoutPlanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "days" | "notes" | "createdAt", ExtArgs["result"]["workoutPlan"]>
 export type WorkoutPlanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -490,6 +523,7 @@ export type $WorkoutPlanPayload<ExtArgs extends runtime.Types.Extensions.Interna
     userId: string
     name: string
     days: runtime.JsonValue
+    notes: string | null
     createdAt: Date
   }, ExtArgs["result"]["workoutPlan"]>
   composites: {}
@@ -919,6 +953,7 @@ export interface WorkoutPlanFieldRefs {
   readonly userId: Prisma.FieldRef<"WorkoutPlan", 'String'>
   readonly name: Prisma.FieldRef<"WorkoutPlan", 'String'>
   readonly days: Prisma.FieldRef<"WorkoutPlan", 'Json'>
+  readonly notes: Prisma.FieldRef<"WorkoutPlan", 'String'>
   readonly createdAt: Prisma.FieldRef<"WorkoutPlan", 'DateTime'>
 }
     
