@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { clearWorkoutLogForDate, logWorkout, logWorkoutsBatch, removeWorkoutLogEntry, setWorkoutExerciseCompleted, updateWorkoutLogEntry } from "@/lib/actions";
 import { ExerciseLibrary, WorkoutLogEntry, WorkoutPlan, WorkoutSet } from "@/lib/types";
-import { ExerciseTimer, ForgottenWorkoutBanner, GymTimeBar, dayTiming, useNow } from "@/components/workout/WorkoutTimer";
+import { ExerciseTimeLabel, ExerciseTimer, ForgottenWorkoutBanner, GymTimeBar, dayTiming, useNow } from "@/components/workout/WorkoutTimer";
 import { toLocalISODate } from "@/lib/utils";
 import { BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, Circle, ChevronRight, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
 import { ExerciseType, EXERCISE_TYPE_LABELS, EXERCISE_TYPE_OPTIONS } from "@/lib/types";
@@ -372,7 +372,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     })
     .sort((a, b) => Number(a.completed) - Number(b.completed));
 
-  const editCompleted = groupedList.find((g) => g.name === editEntry?.exerciseName)?.completed ?? false;
+  const editGroup = groupedList.find((g) => g.name === editEntry?.exerciseName);
 
   const timerRunning =groupedList.some((g) => g.startedAt && !g.endedAt);
   const now = useNow(timerRunning);
@@ -565,7 +565,10 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
         {/* ── Edit dialog ────────────────────────────────────── */}
         <Dialog open={!!editEntry} onOpenChange={(o) => { if (!o) setEditEntry(null); }}>
           <DialogContent>
-            <DialogHeader><DialogTitle>Edit — {editEntry?.exerciseName}</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Edit — {editEntry?.exerciseName}</DialogTitle>
+              <ExerciseTimeLabel startedAt={editGroup?.startedAt} endedAt={editGroup?.endedAt} now={now} />
+            </DialogHeader>
             <form onSubmit={handleEditSave} className="space-y-4 mt-2">
               <div className="space-y-2">
                 <Label>Sets</Label>
@@ -586,7 +589,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                   <Plus className="w-3.5 h-3.5" />Add Set
                 </Button>
               </div>
-              {editCompleted ? (
+              {editGroup?.completed ? (
                 <Button type="submit" className="w-full" disabled={isPending}>
                   {isPending ? "Saving…" : "Save"}
                 </Button>

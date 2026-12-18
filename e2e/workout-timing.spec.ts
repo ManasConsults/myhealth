@@ -27,6 +27,15 @@ async function setTimes(page: Page, start: string, end: string) {
   await expect(dialog).not.toBeVisible();
 }
 
+async function expectEditDialogTime(page: Page, name: string, time: string | RegExp) {
+  // Edit sits just before Delete, the last button in the card
+  await exerciseCard(page, name).getByRole("button").nth(-2).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("edit-exercise-time")).toHaveText(time);
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+}
+
 const CLOCK_RANGE = /^\d{1,2}:\d{2} [AP]M – \d{1,2}:\d{2} [AP]M$/;
 
 test.describe("Workout Timing", () => {
@@ -40,9 +49,11 @@ test.describe("Workout Timing", () => {
     await expect(card.getByTestId("exercise-timer")).toHaveText(/^\d+:\d{2}$/);
     await expect(page.getByTestId("gym-time")).toHaveText(/^\d+:\d{2}$/);
     await expect(page.getByTestId("gym-range")).toContainText("in progress");
+    await expectEditDialogTime(page, "E2E Test Bench", /^\d+:\d{2}$/);
 
     await card.getByRole("button", { name: "Mark E2E Test Bench as done" }).click();
     await expect(card.getByTestId("exercise-timer")).toHaveText("<1m");
+    await expectEditDialogTime(page, "E2E Test Bench", "<1m");
     await expect(page.getByTestId("gym-time")).toHaveText("<1m");
     await expect(page.getByTestId("gym-range")).toHaveText(CLOCK_RANGE);
 
