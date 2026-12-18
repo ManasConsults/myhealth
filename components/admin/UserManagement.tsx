@@ -14,7 +14,7 @@ interface Props {
   onUpdate: () => void;
 }
 
-const SELECT_CLS = "h-11 md:h-8 rounded-md border border-input bg-transparent px-2 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed";
+const SELECT_CLS = "h-11 md:h-8 rounded-md border border-input bg-transparent px-2 text-base md:text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed";
 
 export function UserManagement({ users, currentUserId, onUpdate }: Props) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
       {pending.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold">Pending Approval</h3>
+            <h2 className="text-sm font-semibold">Pending Approval</h2>
             <Badge variant="secondary" className="text-xs">{pending.length}</Badge>
           </div>
           <div className="rounded-lg border overflow-hidden">
@@ -49,7 +49,7 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
               <TableBody>
                 {pending.map((u) => (
                   <TableRow key={u.id}>
-                    <TableCell>
+                    <TableCell className="min-w-28 whitespace-normal wrap-anywhere">
                       <p className="font-medium">{u.username}</p>
                       {u.email && <p className="text-xs text-muted-foreground">{u.email}</p>}
                     </TableCell>
@@ -64,7 +64,7 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
                         >
                           {loadingId === u.id
                             ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            : <CheckCircle className="w-3.5 h-3.5 text-green-600" />}
+                            : <CheckCircle className="w-3.5 h-3.5 text-success" />}
                           Approve
                         </Button>
                         <Button
@@ -91,10 +91,11 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
 
       {/* ── All users ── */}
       <div className="space-y-3">
-        {pending.length > 0 && <h3 className="text-sm font-semibold">All Users</h3>}
+        {pending.length > 0 && <h2 className="text-sm font-semibold">All Users</h2>}
+        {/* Two selects and an email don't fit across a phone, so each user stacks there */}
         <div className="rounded-lg border overflow-hidden">
-          <Table>
-            <TableHeader>
+          <Table className="block md:table">
+            <TableHeader className="hidden md:table-header-group">
               <TableRow>
                 <TableHead>User</TableHead>
                 <TableHead>Role</TableHead>
@@ -103,13 +104,13 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
                 <TableHead className="hidden md:table-cell">Goal</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="block md:table-row-group">
               {users.map((u) => {
                 const isSelf = u.id === currentUserId;
                 const busy = loadingId === u.id;
                 return (
-                  <TableRow key={u.id}>
-                    <TableCell>
+                  <TableRow key={u.id} className="flex flex-wrap md:table-row">
+                    <TableCell className="basis-full whitespace-normal wrap-anywhere">
                       <p className="font-medium">{u.username}</p>
                       {u.email && <p className="text-xs text-muted-foreground">{u.email}</p>}
                     </TableCell>
@@ -120,6 +121,7 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
                       ) : (
                         <select
                           value={u.role}
+                          aria-label={`Role of ${u.username}`}
                           disabled={busy}
                           className={SELECT_CLS}
                           onChange={(e) => run(u.id, () => updateUserRole(u.id, e.target.value as UserRole))}
@@ -136,6 +138,7 @@ export function UserManagement({ users, currentUserId, onUpdate }: Props) {
                       ) : (
                         <select
                           value={u.status}
+                          aria-label={`Status of ${u.username}`}
                           disabled={busy}
                           className={SELECT_CLS}
                           onChange={(e) => run(u.id, () => updateUserStatus(u.id, e.target.value as UserStatus))}

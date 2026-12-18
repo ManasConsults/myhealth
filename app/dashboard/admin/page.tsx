@@ -8,6 +8,8 @@ import { UserManagement } from "@/components/admin/UserManagement";
 import { GlobalSettingsPanel } from "@/components/admin/GlobalSettings";
 import { ExerciseLibraryManager } from "@/components/admin/ExerciseLibraryManager";
 import { FeedbackManager } from "@/components/admin/FeedbackManager";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useAuth } from "@/lib/auth-context";
 import { fetchAllUsers, fetchSettings, fetchExerciseLibrary, fetchAllFeedback } from "@/lib/actions";
 import { ExerciseLibrary, Feedback, GlobalSettings, UserProfile } from "@/lib/types";
@@ -15,6 +17,8 @@ import { ExerciseLibrary, Feedback, GlobalSettings, UserProfile } from "@/lib/ty
 export default function AdminPage() {
   const { user } = useAuth();
   const router = useRouter();
+  const [tab, setTab] = useTabParam(["users", "exercises", "settings", "feedback"]);
+  const [loaded, setLoaded] = useState(false);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [settings, setSettings] = useState<GlobalSettings | null>(null);
   const [library, setLibrary] = useState<ExerciseLibrary[]>([]);
@@ -26,14 +30,17 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (user?.role === "admin") {
-      void fetchAllUsers().then(setUsers);
-      void fetchSettings().then(setSettings);
-      void fetchExerciseLibrary().then(setLibrary);
-      void fetchAllFeedback().then(setFeedback);
+      void Promise.all([
+        fetchAllUsers().then(setUsers),
+        fetchSettings().then(setSettings),
+        fetchExerciseLibrary().then(setLibrary),
+        fetchAllFeedback().then(setFeedback),
+      ]).finally(() => setLoaded(true));
     }
   }, [user]);
 
-  if (!user || user.role !== "admin" || !settings) return null;
+  if (!user || user.role !== "admin") return null;
+  if (!loaded || !settings) return <div className="max-w-4xl mx-auto"><LoadingSkeleton /></div>;
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -42,7 +49,7 @@ export default function AdminPage() {
         <p className="text-muted-foreground text-sm">Platform management</p>
       </div>
 
-      <Tabs defaultValue="users">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-full sm:w-fit">
           <TabsTrigger value="users" className="flex-1 sm:flex-none"><span className="sm:hidden">Users</span><span className="hidden sm:inline">User Management</span></TabsTrigger>
           <TabsTrigger value="exercises" className="flex-1 sm:flex-none"><span className="sm:hidden">Exercises</span><span className="hidden sm:inline">Exercise Library</span></TabsTrigger>

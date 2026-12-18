@@ -81,9 +81,9 @@ export function GuidedSetup({ formula, onComplete, initialValues }: Props) {
       </div>
 
       <div className="space-y-1.5">
-        <Label>Biological Sex</Label>
+        <Label htmlFor="sex">Biological Sex</Label>
         <Select items={SEX_LABELS} value={biologicalSex} onValueChange={(v) => setBiologicalSex(v as BiologicalSex)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger id="sex" className="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
             {(Object.keys(SEX_LABELS) as BiologicalSex[]).map((k) => <SelectItem key={k} value={k}>{SEX_LABELS[k]}</SelectItem>)}
           </SelectContent>
@@ -92,18 +92,18 @@ export function GuidedSetup({ formula, onComplete, initialValues }: Props) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <Label>Goal</Label>
+          <Label htmlFor="goal">Goal</Label>
           <Select items={GOAL_LABELS} value={goal} onValueChange={(v) => setGoal(v as Goal)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="goal" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(GOAL_LABELS) as Goal[]).map((k) => <SelectItem key={k} value={k}>{GOAL_LABELS[k]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Activity Level</Label>
+          <Label htmlFor="activity">Activity Level</Label>
           <Select items={ACTIVITY_OPTIONS} value={activityLevel} onValueChange={(v) => setActivityLevel(v as ActivityLevel)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="activity" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(ACTIVITY_OPTIONS) as ActivityLevel[]).map((k) => <SelectItem key={k} value={k}>{ACTIVITY_OPTIONS[k]}</SelectItem>)}
             </SelectContent>
@@ -113,10 +113,10 @@ export function GuidedSetup({ formula, onComplete, initialValues }: Props) {
 
       {preview && (
         <Card className="bg-muted/40">
-          <CardHeader className="pb-2 pt-4">
+          <CardHeader>
             <CardTitle className="text-sm font-medium">Calculated Targets</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-4">
+          <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat label="TDEE" value={`${preview.tdee} kcal`} />
             <Stat label="Calories" value={`${preview.macros.calories} kcal`} />
             <Stat label="Protein" value={`${preview.macros.protein}g`} />

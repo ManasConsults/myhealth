@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { MacroDonut } from "@/components/MacroDonut";
 import { useAuth } from "@/lib/auth-context";
 import { fetchFoodLog, fetchWorkoutLog } from "@/lib/actions";
@@ -24,6 +26,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [entries, setEntries] = useState<FoodEntry[]>([]);
   const [workoutLog, setWorkoutLog] = useState<WorkoutLogEntry[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const today = toLocalISODate(new Date());
 
   useEffect(() => {
@@ -32,8 +35,10 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (user) {
-      void fetchFoodLog(today).then(setEntries);
-      void fetchWorkoutLog(today).then(setWorkoutLog);
+      void Promise.all([
+        fetchFoodLog(today).then(setEntries),
+        fetchWorkoutLog(today).then(setWorkoutLog),
+      ]).finally(() => setLoaded(true));
     }
   }, [user, today]);
 
@@ -44,6 +49,7 @@ export default function DashboardPage() {
   const gym = dayTiming(workoutLog, now);
 
   if (!user) return null;
+  if (!loaded) return <div className="max-w-4xl mx-auto"><LoadingSkeleton /></div>;
 
   const calorieTarget = user.macroTargets?.calories ?? 0;
   const caloriePct = calorieTarget > 0 ? Math.min(100, (totals.calories / calorieTarget) * 100) : 0;
@@ -60,15 +66,15 @@ export default function DashboardPage() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
             icon: <Flame className="w-4 h-4" />,
-            iconClass: "text-orange-500 bg-orange-500/10",
+            iconClass: "text-chart-3 bg-chart-3/10",
             label: "Calories left",
             value: remaining ? `${remaining.calories}` : "—",
             sub: calorieTarget > 0 ? `of ${calorieTarget} kcal` : "no target set",
-            delay: 80,
+            delay: 40,
           },
           {
             icon: <Target className="w-4 h-4" />,
@@ -76,28 +82,28 @@ export default function DashboardPage() {
             label: "Goal",
             value: user.metrics?.goal ? GOAL_LABELS[user.metrics.goal] : "—",
             sub: "active goal",
-            delay: 140,
+            delay: 60,
           },
           {
             icon: <Apple className="w-4 h-4" />,
-            iconClass: "text-green-500 bg-green-500/10",
+            iconClass: "text-chart-2 bg-chart-2/10",
             label: "Foods logged",
             value: `${entries.length}`,
             sub: "today",
-            delay: 200,
+            delay: 80,
           },
           {
             icon: <Dumbbell className="w-4 h-4" />,
-            iconClass: "text-violet-500 bg-violet-500/10",
+            iconClass: "text-chart-5 bg-chart-5/10",
             label: "Exercises",
             value: `${workoutLog.length}`,
             sub: totalSets > 0 ? `${totalSets} sets today` : "none logged",
-            delay: 260,
+            delay: 100,
           },
         ].map((stat) => (
           <div key={stat.label} className="animate-fade-up" style={{ animationDelay: `${stat.delay}ms` }}>
             <Card>
-              <CardContent className="pt-4 pb-3">
+              <CardContent>
                 <div className={`w-7 h-7 rounded-lg flex items-center justify-center mb-2 ${stat.iconClass}`}>
                   {stat.icon}
                 </div>
@@ -111,9 +117,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Calorie progress */}
-      <div className="animate-fade-up" style={{ animationDelay: "320ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "120ms" }}>
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-medium">Daily Calories</CardTitle>
               <span className="text-xs font-semibold tabular-nums text-muted-foreground">
@@ -121,20 +127,20 @@ export default function DashboardPage() {
               </span>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2 pb-4">
-            <Progress value={caloriePct} className="h-2.5" />
+          <CardContent className="space-y-2">
+            <Progress aria-label="Daily calories" value={caloriePct} className="h-2.5" />
             <p className="text-xs text-muted-foreground">{Math.round(caloriePct)}% of daily target</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Macro donuts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-up" style={{ animationDelay: "380ms" }}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-up" style={{ animationDelay: "140ms" }}>
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader>
             <CardTitle className="text-sm font-medium">Consumed</CardTitle>
           </CardHeader>
-          <CardContent className="flex justify-center pb-4">
+          <CardContent className="flex justify-center">
             <MacroDonut
               center={`${totals.calories}`}
               slices={[
@@ -147,10 +153,10 @@ export default function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader>
             <CardTitle className="text-sm font-medium">Remaining</CardTitle>
           </CardHeader>
-          <CardContent className="flex justify-center pb-4">
+          <CardContent className="flex justify-center">
             {remaining ? (
               <MacroDonut
                 center={`${remaining.calories}`}
@@ -168,9 +174,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Workout log */}
-      <div className="animate-fade-up" style={{ animationDelay: "440ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "160ms" }}>
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-medium">Today&apos;s Workout</CardTitle>
               <span className="text-xs text-muted-foreground">
@@ -178,7 +184,7 @@ export default function DashboardPage() {
               </span>
             </div>
           </CardHeader>
-          <CardContent className="pb-4">
+          <CardContent>
             {gym.firstStart && (
               <div className="flex items-center gap-2 mb-3 text-sm" data-testid="dashboard-gym-time">
                 <Timer className={`w-4 h-4 ${gym.running ? "text-primary" : "text-muted-foreground"}`} />
@@ -195,10 +201,10 @@ export default function DashboardPage() {
                 {workoutLog.map((entry) => (
                   <li key={entry.id} className="flex items-center justify-between gap-3 py-1.5 border-b last:border-0">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="p-1.5 rounded-md bg-violet-500/10 shrink-0">
-                        <Dumbbell className="w-3.5 h-3.5 text-violet-500" />
+                      <div className="p-1.5 rounded-md bg-chart-5/10 shrink-0">
+                        <Dumbbell className="w-3.5 h-3.5 text-chart-5" />
                       </div>
-                      <span className="text-sm font-medium truncate">{entry.exerciseName}</span>
+                      <span className="text-sm font-medium min-w-0 wrap-break-word">{entry.exerciseName}</span>
                     </div>
                     <div className="text-right shrink-0">
                       <span className="text-sm font-semibold tabular-nums">{entry.sets.length}</span>
@@ -220,12 +226,12 @@ export default function DashboardPage() {
       </div>
 
       {/* Quick actions — icon stacks above the text on narrow phones so labels don't wrap word by word; h-full keeps both cards equal height */}
-      <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "500ms" }}>
-        <button onClick={() => router.push("/dashboard/nutrition")} className="text-left w-full h-full">
+      <div className="grid grid-cols-2 gap-3 animate-fade-up" style={{ animationDelay: "180ms" }}>
+        <Link href="/dashboard/nutrition" className="h-full rounded-xl">
           <Card className="h-full justify-center">
-            <CardContent className="flex flex-col items-start sm:flex-row sm:items-center gap-3 py-4">
-              <div className="p-2 rounded-xl bg-green-500/10 shrink-0">
-                <Apple className="w-5 h-5 text-green-500" />
+            <CardContent className="flex flex-col items-start sm:flex-row sm:items-center gap-3">
+              <div className="p-2 rounded-xl bg-chart-2/10 shrink-0">
+                <Apple className="w-5 h-5 text-chart-2" />
               </div>
               <div>
                 <p className="text-sm font-semibold leading-tight">Log Food</p>
@@ -233,12 +239,12 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
-        </button>
-        <button onClick={() => router.push("/dashboard/workout")} className="text-left w-full h-full">
+        </Link>
+        <Link href="/dashboard/workout" className="h-full rounded-xl">
           <Card className="h-full justify-center">
-            <CardContent className="flex flex-col items-start sm:flex-row sm:items-center gap-3 py-4">
-              <div className="p-2 rounded-xl bg-violet-500/10 shrink-0">
-                <Dumbbell className="w-5 h-5 text-violet-500" />
+            <CardContent className="flex flex-col items-start sm:flex-row sm:items-center gap-3">
+              <div className="p-2 rounded-xl bg-chart-5/10 shrink-0">
+                <Dumbbell className="w-5 h-5 text-chart-5" />
               </div>
               <div>
                 <p className="text-sm font-semibold leading-tight">Log Workout</p>
@@ -246,7 +252,7 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
-        </button>
+        </Link>
       </div>
     </div>
   );

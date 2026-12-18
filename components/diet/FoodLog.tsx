@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { MealIcon } from "@/components/diet/MealIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DayNav } from "@/components/DayNav";
 import { Separator } from "@/components/ui/separator";
 import { clearFoodLogForDate, fetchFoodPortionSize, logFood, logFoodsBatch, logWater, removeFood, removeWater, searchFoods, updateFoodServing } from "@/lib/actions";
 import { toLocalISODate } from "@/lib/utils";
@@ -37,19 +39,6 @@ const MONTH_NAMES = [
 ];
 const WATER_TARGET_ML = 2500;
 const QUICK_WATER = [200, 300, 500, 750] as const;
-
-const MEAL_ICONS: Record<MealType, string> = {
-  breakfast: "🌅",
-  lunch: "☀️",
-  snacks: "🍎",
-  dinner: "🌙",
-};
-
-const MACRO_COLORS = {
-  protein: "text-chart-1",
-  carbs: "text-chart-3",
-  fat: "text-chart-4",
-};
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -329,10 +318,10 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
     return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
 
-  function goToToday() {
+  function selectDay(date: string) {
     setConfirmClear(false);
-    const d = new Date();
-    setSelectedDate(today);
+    setSelectedDate(date);
+    const d = new Date(`${date}T00:00:00`);
     setDisplayMonth({ year: d.getFullYear(), month: d.getMonth() });
   }
 
@@ -347,22 +336,24 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
       {/* ── Left: log ──────────────────────────────────────────── */}
       <div className="flex-1 min-w-0 space-y-4">
 
-        {/* Header */}
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="font-semibold">Food Log</h3>
+        <DayNav date={selectedDate} label={selectedLabel} onChange={selectDay} />
+
+        {/* Header — on mobile the tab and the date bar already say what this is */}
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="sr-only sm:not-sr-only">
+            <h2 className="font-semibold">Food Log</h2>
             <p className="text-xs text-muted-foreground">{selectedLabel}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
             {selectedDate !== today && (
-              <Button variant="ghost" size="sm" onClick={goToToday} className="text-xs">
+              <Button variant="ghost" size="sm" onClick={() => selectDay(today)} className="text-xs">
                 Today
               </Button>
             )}
             {filteredEntries.length > 0 && (
               confirmClear ? (
                 <>
-                  <span className="text-xs text-muted-foreground">Clear all entries?</span>
+                  <span className="flex-1 text-xs text-muted-foreground">Clear all entries?</span>
                   <Button variant="ghost" size="sm" className="text-xs" onClick={() => setConfirmClear(false)} disabled={isPending}>
                     Cancel
                   </Button>
@@ -371,13 +362,13 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                   </Button>
                 </>
               ) : (
-                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1.5" onClick={() => setConfirmClear(true)}>
-                  <Trash2 className="w-3 h-3" />Clear day
+                <Button variant="ghost" size="sm" className="order-last sm:order-none flex-1 sm:flex-none text-muted-foreground hover:text-destructive hover:bg-destructive/10 gap-1.5" onClick={() => setConfirmClear(true)}>
+                  <Trash2 className="w-3.5 h-3.5" />Clear day
                 </Button>
               )
             )}
             {plans.length > 0 && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={openPlanSheet}>
+              <Button variant="outline" size="sm" className="flex-1 sm:flex-none gap-1.5" onClick={openPlanSheet}>
                 <BookOpen className="w-3.5 h-3.5" />Log from Plan
               </Button>
             )}
@@ -388,21 +379,21 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
         {macroTargets && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
-              { label: "Calories", consumed: dayTotals.calories, target: macroTargets.calories, unit: "kcal", cls: "text-foreground" },
-              { label: "Protein", consumed: dayTotals.protein, target: macroTargets.protein, unit: "g", cls: MACRO_COLORS.protein },
-              { label: "Carbs", consumed: dayTotals.carbs, target: macroTargets.carbs, unit: "g", cls: MACRO_COLORS.carbs },
-              { label: "Fat", consumed: dayTotals.fat, target: macroTargets.fat, unit: "g", cls: MACRO_COLORS.fat },
+              { label: "Calories", consumed: dayTotals.calories, target: macroTargets.calories, unit: "kcal", bar: "bg-primary" },
+              { label: "Protein", consumed: dayTotals.protein, target: macroTargets.protein, unit: "g", bar: "bg-chart-1" },
+              { label: "Carbs", consumed: dayTotals.carbs, target: macroTargets.carbs, unit: "g", bar: "bg-chart-3" },
+              { label: "Fat", consumed: dayTotals.fat, target: macroTargets.fat, unit: "g", bar: "bg-chart-4" },
             ].map((m) => {
               const pct = Math.min(100, Math.round((m.consumed / m.target) * 100));
               return (
                 <div key={m.label} className="rounded-xl border bg-card px-3 py-2.5 space-y-1.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-1">
                     <p className="text-xs text-muted-foreground">{m.label}</p>
-                    <p className={`text-xs font-semibold ${m.cls}`}>{m.consumed}<span className="font-normal text-muted-foreground">/{m.target}{m.unit}</span></p>
+                    <p className={"text-xs font-semibold tabular-nums"}>{m.consumed}<span className="font-normal text-muted-foreground">/{m.target}{m.unit}</span></p>
                   </div>
                   <div className="h-1 rounded-full bg-muted overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-destructive" : "bg-primary"}`}
+                      className={`h-full rounded-full transition-all ${m.consumed > m.target * 1.15 ? "bg-destructive" : m.bar}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -421,9 +412,9 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
             return (
               <div key={meal} className="rounded-xl border bg-card overflow-hidden">
                 {/* Meal header */}
-                <div className="flex items-center justify-between px-4 py-2.5 border-b bg-muted/30">
+                <div className="flex items-center justify-between px-4 py-1 md:py-2.5 border-b bg-muted/30">
                   <div className="flex items-center gap-2">
-                    <span className="text-base leading-none">{MEAL_ICONS[meal]}</span>
+                    <MealIcon meal={meal} className="text-primary" />
                     <p className="text-sm font-semibold">{MEAL_LABELS[meal]}</p>
                     {mealCal > 0 && (
                       <Badge variant="secondary" className="text-xs font-normal">{mealCal} kcal</Badge>
@@ -433,6 +424,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                     size="icon"
                     variant="ghost"
                     className="size-11 md:size-7"
+                    aria-label={`Add food to ${MEAL_LABELS[meal]}`}
                     onClick={() => openAddDialog(meal)}
                     disabled={isPending}
                   >
@@ -448,20 +440,21 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                 ) : (
                   <div className="divide-y">
                     {mealEntries.map((entry) => (
-                      <div key={entry.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <div key={entry.id} className="flex items-center gap-3 px-4 py-1.5 md:py-2.5">
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{entry.name}</p>
+                          <p className="text-sm font-medium wrap-break-word">{entry.name}</p>
                           <p className="text-xs text-muted-foreground">
                             {entry.calories} kcal
-                            <span className={`ml-2 ${MACRO_COLORS.protein}`}>{entry.protein}g P</span>
-                            <span className={`ml-1.5 ${MACRO_COLORS.carbs}`}>{entry.carbs}g C</span>
-                            <span className={`ml-1.5 ${MACRO_COLORS.fat}`}>{entry.fat}g F</span>
+                            {" · "}{entry.protein}g P
+                            {" · "}{entry.carbs}g C
+                            {" · "}{entry.fat}g F
                           </p>
                         </div>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="size-11 md:size-7 shrink-0"
+                          aria-label={`Delete ${entry.name}`}
                           onClick={() => handleDeleteFood(entry.id)}
                           disabled={isPending}
                         >
@@ -497,14 +490,14 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
             </div>
 
             {/* Quick add */}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {QUICK_WATER.map((ml) => (
                 <button
                   key={ml}
                   type="button"
                   onClick={() => handleAddWater(ml)}
                   disabled={isPending}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium border border-border bg-background hover:border-blue-400 hover:text-blue-500 transition-colors"
+                  className="min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium border border-border bg-background hover:border-chart-2 hover:text-chart-2 transition-colors"
                 >
                   +{fmtWater(ml)}
                 </button>
@@ -517,9 +510,10 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                   value={waterInput}
                   onChange={(e) => setWaterInput(e.target.value)}
                   placeholder="ml"
-                  className="h-11 md:h-7 w-16 text-base md:text-xs px-2"
+                  className="h-11 md:h-7 w-20 md:w-16 text-base md:text-xs px-2"
+                  aria-label="Water in ml"
                 />
-                <Button type="submit" size="sm" variant="outline" className="h-11 md:h-7 px-2 text-xs" disabled={isPending || !waterInput}>
+                <Button type="submit" size="sm" variant="outline" className="h-11 md:h-7 px-3 md:px-2 text-xs" disabled={isPending || !waterInput}>
                   Add
                 </Button>
               </form>
@@ -535,6 +529,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                       variant="ghost"
                       size="icon"
                       className="size-11 md:size-6"
+                      aria-label={`Delete ${fmtWater(entry.amountMl)} of water`}
                       onClick={() => handleDeleteWater(entry.id)}
                       disabled={isPending}
                     >
@@ -548,13 +543,14 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
         </div>
       </div>
 
-      {/* ── Right: calendar ────────────────────────────────────── */}
-      <div className="w-full lg:w-64 shrink-0">
+      {/* ── Right: calendar, desktop only ────────────────────────────────────── */}
+      <div className="hidden lg:block w-64 shrink-0">
         <Card>
-          <CardContent className="pt-4 pb-4 px-3">
+          <CardContent className="px-3">
             <div className="flex items-center justify-between mb-3">
               <button
                 onClick={() => setDisplayMonth(({ year: y, month: m }) => m === 0 ? { year: y - 1, month: 11 } : { year: y, month: m - 1 })}
+                aria-label="Previous month"
                 className="min-w-11 min-h-11 flex items-center justify-center rounded-md hover:bg-muted transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -562,6 +558,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
               <span className="text-sm font-semibold">{MONTH_NAMES[month]} {year}</span>
               <button
                 onClick={() => setDisplayMonth(({ year: y, month: m }) => m === 11 ? { year: y + 1, month: 0 } : { year: y, month: m + 1 })}
+                aria-label="Next month"
                 className="min-w-11 min-h-11 flex items-center justify-center rounded-md hover:bg-muted transition-colors"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -585,7 +582,9 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                   <div key={i} className="flex flex-col items-center py-0.5">
                     {isValid ? (
                       <button
-                        onClick={() => { setSelectedDate(dateStr); setConfirmClear(false); }}
+                        onClick={() => selectDay(dateStr)}
+                        aria-label={fmtDate(dateStr)}
+                        aria-pressed={isSelected}
                         className={[
                           "relative w-8 h-8 rounded-full text-xs font-medium flex items-center justify-center transition-colors",
                           isSelected ? "bg-primary text-primary-foreground"
@@ -621,11 +620,11 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
             <div className="flex items-center gap-3 mt-3 pt-3 border-t justify-center">
               <div className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-primary" />
-                <span className="text-[10px] text-muted-foreground">Food</span>
+                <span className="text-xs text-muted-foreground">Food</span>
               </div>
               <div className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-chart-2" />
-                <span className="text-[10px] text-muted-foreground">Water</span>
+                <span className="text-xs text-muted-foreground">Water</span>
               </div>
             </div>
           </CardContent>
@@ -637,17 +636,17 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {addMeal ? `${MEAL_ICONS[addMeal]} Add to ${MEAL_LABELS[addMeal]}` : "Add Food"}
+              {addMeal ? <span className="flex items-center gap-2"><MealIcon meal={addMeal} className="text-primary" />Add to {MEAL_LABELS[addMeal]}</span> : "Add Food"}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 mt-2">
             {/* Search */}
             <div className="space-y-1.5">
-              <Label>Search food database</Label>
+              <Label htmlFor="food-search">Search food database</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-                <Input
+                <Input id="food-search"
                   value={searchQuery}
                   onChange={(e) => { setSearchQuery(e.target.value); setSelectedFood(null); }}
                   placeholder="e.g. chicken breast, oats…"
@@ -659,6 +658,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                   <button
                     type="button"
                     onClick={() => { setSearchQuery(""); setSearchResults([]); }}
+                    aria-label="Clear search"
                     className="absolute right-3 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center -mr-3"
                   >
                     <X className="w-4 h-4 text-muted-foreground" />
@@ -678,7 +678,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                       <p className="text-sm font-medium truncate">{food.name}</p>
                       <p className="text-xs text-muted-foreground">
                         {Math.round(food.calories)} kcal · {food.protein.toFixed(1)}g P · {food.carbs.toFixed(1)}g C · {food.fat.toFixed(1)}g F
-                        <span className="ml-1 opacity-50">per 100g</span>
+                        <span className="ml-1">per 100g</span>
                       </p>
                     </button>
                   ))}
@@ -689,8 +689,8 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
             {/* Entry form */}
             <form onSubmit={handleAddFood} className="space-y-3">
               <div className="space-y-1.5">
-                <Label>Food Name</Label>
-                <Input
+                <Label htmlFor="food-name">Food Name</Label>
+                <Input id="food-name"
                   value={foodName}
                   onChange={(e) => { setFoodName(e.target.value); if (selectedFood) setSelectedFood(null); }}
                   placeholder="e.g. Chicken breast"
@@ -702,8 +702,8 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                 <div className="space-y-3">
                   <div className="flex gap-2">
                     <div className="space-y-1.5 flex-1">
-                      <Label>Quantity</Label>
-                      <Input
+                      <Label htmlFor="food-qty">Quantity</Label>
+                      <Input id="food-qty"
                         type="number"
                         value={foodQty}
                         onChange={(e) => handleQtyChange(e.target.value)}
@@ -713,8 +713,8 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                       />
                     </div>
                     <div className="space-y-1.5 w-28">
-                      <Label>Unit</Label>
-                      <select
+                      <Label htmlFor="food-unit">Unit</Label>
+                      <select id="food-unit"
                         value={foodUnit}
                         onChange={(e) => handleUnitChange(e.target.value as FoodUnit)}
                         className="flex h-11 md:h-8 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base md:text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -730,20 +730,20 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label>Calories</Label>
-                  <Input type="number" value={foodCal} onChange={(e) => setFoodCal(e.target.value)} min={0} required />
+                  <Label htmlFor="food-calories">Calories</Label>
+                  <Input id="food-calories" type="number" value={foodCal} onChange={(e) => setFoodCal(e.target.value)} min={0} required />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Protein (g)</Label>
-                  <Input type="number" value={foodProtein} onChange={(e) => setFoodProtein(e.target.value)} min={0} step="0.1" />
+                  <Label htmlFor="food-protein">Protein (g)</Label>
+                  <Input id="food-protein" type="number" value={foodProtein} onChange={(e) => setFoodProtein(e.target.value)} min={0} step="0.1" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Carbs (g)</Label>
-                  <Input type="number" value={foodCarbs} onChange={(e) => setFoodCarbs(e.target.value)} min={0} step="0.1" />
+                  <Label htmlFor="food-carbs">Carbs (g)</Label>
+                  <Input id="food-carbs" type="number" value={foodCarbs} onChange={(e) => setFoodCarbs(e.target.value)} min={0} step="0.1" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Fat (g)</Label>
-                  <Input type="number" value={foodFat} onChange={(e) => setFoodFat(e.target.value)} min={0} step="0.1" />
+                  <Label htmlFor="food-fat">Fat (g)</Label>
+                  <Input id="food-fat" type="number" value={foodFat} onChange={(e) => setFoodFat(e.target.value)} min={0} step="0.1" />
                 </div>
               </div>
 
@@ -774,9 +774,10 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                       <button
                         key={plan.id}
                         type="button"
-                        onClick={() => setSelectedPlanId(plan.id)}
+                        aria-pressed={plan.id === selectedPlanId}
+                    onClick={() => setSelectedPlanId(plan.id)}
                         className={[
-                          "px-3 py-1.5 rounded-full text-sm font-medium border transition-all",
+                          "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-sm font-medium border transition-all",
                           plan.id === selectedPlanId
                             ? "bg-primary text-primary-foreground border-primary"
                             : "bg-background text-foreground border-border hover:border-primary/40",
@@ -804,7 +805,7 @@ export function FoodLog({ allEntries, waterLog, plans, macroTargets, onUpdate }:
                     return (
                       <div key={m.type} className="space-y-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-base">{MEAL_ICONS[m.type]}</span>
+                          <MealIcon meal={m.type} className="text-primary" />
                           <p className="text-sm font-semibold">{MEAL_LABELS[m.type]}</p>
                           <span className="text-xs text-muted-foreground">{mCal} kcal</span>
                         </div>

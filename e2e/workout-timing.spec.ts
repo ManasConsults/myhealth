@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures/auth";
 import type { Page } from "@playwright/test";
+import { confirmDelete } from "./fixtures/confirm-delete";
 
 const exerciseCard = (page: Page, name: string) =>
   page.locator("[data-slot='card']").filter({ has: page.locator("[data-slot='card-title']", { hasText: name }) });
@@ -16,6 +17,7 @@ async function logExercise(page: Page, name: string) {
 async function deleteExercise(page: Page, name: string) {
   // Delete button is the last one in the card (set-row actions)
   await exerciseCard(page, name).getByRole("button").last().click();
+  await confirmDelete(page);
   await expect(page.locator("[data-slot='card-title']", { hasText: name })).not.toBeVisible();
 }
 

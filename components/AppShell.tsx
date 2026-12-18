@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const visibleNav = NAV.filter((n) => !n.adminOnly || user?.role === "admin");
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-2 focus:ring-ring"
@@ -82,7 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-between px-2 py-1">
             <Link href="/dashboard/profile" className="min-w-0 hover:opacity-70 transition-opacity">
               <p className="text-xs font-semibold truncate">{user?.username}</p>
-              <Badge variant="secondary" className="text-[10px] mt-0.5 capitalize px-1.5 py-0">{user?.role}</Badge>
+              <Badge variant="secondary" className="text-[11px] mt-0.5 capitalize px-1.5 py-0">{user?.role}</Badge>
             </Link>
             <ThemeToggle />
           </div>
@@ -126,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page content */}
-        <main id="main-content" className="flex-1 p-4 sm:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
+        <main id="main-content" tabIndex={-1} className="outline-none flex-1 p-4 sm:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
           {children}
         </main>
 
@@ -146,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <Icon className="w-5 h-5" />
-                <span className="text-[10px] max-w-full truncate">{item.label}</span>
+                <span className="text-[11px] max-w-full truncate">{item.label}</span>
               </Link>
             );
           })}
@@ -168,11 +168,11 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
       className={cn(
         "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors",
         active
-          ? "bg-primary/10 text-primary font-medium"
+          ? "bg-primary/10 text-foreground font-medium"
           : "text-muted-foreground hover:text-foreground hover:bg-muted"
       )}
     >
-      <Icon className="w-4 h-4 shrink-0" />
+      <Icon className={cn("w-4 h-4 shrink-0", active && "text-primary")} />
       {item.label}
     </Link>
   );

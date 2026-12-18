@@ -84,9 +84,9 @@ export function ManualSetup({ onComplete, initialValues, initialTargets }: Props
       </div>
 
       <div className="space-y-1.5">
-        <Label>Biological Sex</Label>
+        <Label htmlFor="m-sex">Biological Sex</Label>
         <Select items={SEX_LABELS} value={biologicalSex} onValueChange={(v) => setBiologicalSex(v as BiologicalSex)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectTrigger id="m-sex" className="w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
             {(Object.keys(SEX_LABELS) as BiologicalSex[]).map((k) => <SelectItem key={k} value={k}>{SEX_LABELS[k]}</SelectItem>)}
           </SelectContent>
@@ -95,18 +95,18 @@ export function ManualSetup({ onComplete, initialValues, initialTargets }: Props
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <Label>Goal</Label>
+          <Label htmlFor="m-goal">Goal</Label>
           <Select items={GOAL_LABELS} value={goal} onValueChange={(v) => setGoal(v as Goal)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="m-goal" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(GOAL_LABELS) as Goal[]).map((k) => <SelectItem key={k} value={k}>{GOAL_LABELS[k]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Activity Level</Label>
+          <Label htmlFor="m-activity">Activity Level</Label>
           <Select items={ACTIVITY_OPTIONS} value={activityLevel} onValueChange={(v) => setActivityLevel(v as ActivityLevel)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="m-activity" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(ACTIVITY_OPTIONS) as ActivityLevel[]).map((k) => <SelectItem key={k} value={k}>{ACTIVITY_OPTIONS[k]}</SelectItem>)}
             </SelectContent>

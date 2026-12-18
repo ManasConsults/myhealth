@@ -12,7 +12,7 @@ export function ThemeToggle() {
   // Avoid hydration mismatch — only render icon after mount
   useEffect(() => setMounted(true), []); // eslint-disable-line react-hooks/set-state-in-effect
 
-  if (!mounted) return <Button variant="ghost" size="icon" className="size-11 md:size-8" />;
+  if (!mounted) return <Button variant="ghost" size="icon" className="size-11 md:size-8" aria-label="Toggle theme" />;
 
   function cycle() {
     if (theme === "system") setTheme("light");

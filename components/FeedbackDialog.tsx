@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition, useEffect } from "react";
-import { MessageSquare, Send, Trash2, Plus } from "lucide-react";
+import { MessageSquare, Send, Plus } from "lucide-react";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,7 +26,7 @@ import { cn } from "@/lib/utils";
 const STATUS_VARIANTS: Record<string, string> = {
   pending: "bg-muted text-muted-foreground",
   in_progress: "bg-primary/10 text-primary",
-  resolved: "bg-green-500/10 text-green-600 dark:text-green-400",
+  resolved: "bg-success/10 text-success",
 };
 
 interface Props {
@@ -178,7 +179,7 @@ export function FeedbackDialog({ open, onOpenChange }: Props) {
                   <li key={fb.id} className="rounded-lg border p-3 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{fb.title}</p>
+                        <p className="text-sm font-medium wrap-break-word">{fb.title}</p>
                         <p className="text-xs text-muted-foreground">
                           {FEEDBACK_CATEGORY_LABELS[fb.category]} ·{" "}
                           {new Date(fb.createdAt).toLocaleDateString()}
@@ -187,22 +188,19 @@ export function FeedbackDialog({ open, onOpenChange }: Props) {
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
                           className={cn(
-                            "text-[10px] font-medium px-1.5 py-0.5 rounded-full",
+                            "text-xs font-medium px-1.5 py-0.5 rounded-full",
                             STATUS_VARIANTS[fb.status]
                           )}
                         >
                           {FEEDBACK_STATUS_LABELS[fb.status]}
                         </span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-11 md:size-6 text-muted-foreground hover:text-destructive"
-                          onClick={() => handleDelete(fb.id)}
+                        <DeleteButton
+                          name={`"${fb.title}"`}
+                          consequence="The message and any reply will be removed."
+                          className="size-11 md:size-6"
+                          onDelete={() => handleDelete(fb.id)}
                           disabled={isPending}
-                          aria-label="Delete feedback"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </Button>
+                        />
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground line-clamp-2">{fb.message}</p>

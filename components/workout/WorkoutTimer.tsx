@@ -172,10 +172,11 @@ interface ExerciseTimerProps {
   endedAt?: string;
   completed: boolean;
   now: number;
+  onStarted: () => void;
   onUpdate: () => void;
 }
 
-export function ExerciseTimer({ date, isToday, exerciseName, startedAt, endedAt, completed, now, onUpdate }: ExerciseTimerProps) {
+export function ExerciseTimer({ date, isToday, exerciseName, startedAt, endedAt, completed, now, onStarted, onUpdate }: ExerciseTimerProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const ms = durationMs(startedAt, endedAt, now);
@@ -184,6 +185,7 @@ export function ExerciseTimer({ date, isToday, exerciseName, startedAt, endedAt,
   function handleStart() {
     startTransition(async () => {
       await startWorkoutExercise(date, exerciseName);
+      onStarted();
       onUpdate();
     });
   }

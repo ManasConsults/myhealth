@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,17 +10,19 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DayNav } from "@/components/DayNav";
 import { clearWorkoutLogForDate, logWorkout, logWorkoutsBatch, removeWorkoutLogEntry, setWorkoutExerciseCompleted, updateWorkoutLogEntry } from "@/lib/actions";
-import { ExerciseLibrary, ExercisePrescription, PlanExercise, WorkoutLogEntry, WorkoutPlan, WorkoutSet } from "@/lib/types";
+import { ExerciseLibrary, ExercisePrescription, LoggedPrescription, PlanExercise, WorkoutLogEntry, WorkoutPlan, WorkoutSet } from "@/lib/types";
 import { ExerciseGuide, PlanGuidance } from "@/components/workout/ExerciseGuide";
 import { ExerciseTimeLabel, ExerciseTimer, ForgottenWorkoutBanner, GymTimeBar, dayTiming, useNow } from "@/components/workout/WorkoutTimer";
 import { formatPrescription, formatSet, toLocalISODate } from "@/lib/utils";
-import { BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, Circle, ChevronRight, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BookOpen, Check, CheckCircle2, ChevronLeft, Circle, ChevronRight, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { ExerciseType, EXERCISE_TYPE_LABELS, EXERCISE_TYPE_OPTIONS } from "@/lib/types";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
 const JS_DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const ACTION_CLS = "grow basis-2/5 sm:grow-0 sm:basis-auto sm:order-none gap-1.5";
 const CAL_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -65,10 +68,37 @@ function fmtDate(iso: string) {
   });
 }
 
-function addDays(iso: string, delta: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + delta);
-  return toLocalISODate(d);
+interface ExerciseGroup {
+  name: string;
+  entries: WorkoutLogEntry[];
+  completed: boolean;
+  startedAt?: string;
+  endedAt?: string;
+  prescription?: LoggedPrescription;
+}
+
+// In progress first (latest start on top), then still to do in plan order with extras after, then finished
+// in the order they were finished. `log` is the day's entries in the order they were added.
+function orderForDay(groups: ExerciseGroup[], log: WorkoutLogEntry[]): ExerciseGroup[] {
+  const planPosition = ({ name }: ExerciseGroup) => {
+    const index = log.findIndex((e) => e.exerciseName === name && e.prescription);
+    return index === -1 ? log.length : index;
+  };
+  const unfinished = groups.filter((g) => !g.completed);
+  // ISO-8601 UTC strings sort chronologically
+  const running = unfinished
+    .filter((g) => g.startedAt && !g.endedAt)
+    .sort((a, b) => b.startedAt!.localeCompare(a.startedAt!));
+  const toDo = unfinished.filter((g) => !running.includes(g)).sort((a, b) => planPosition(a) - planPosition(b));
+  const finished = groups
+    .filter((g) => g.completed)
+    .sort((a, b) => (a.endedAt ?? "").localeCompare(b.endedAt ?? ""));
+  // Superset partners are alternated with the running exercise, so they sit directly below it
+  const withPartners = running.flatMap((g) => [
+    g,
+    ...[...running, ...toDo].filter((other) => other.prescription?.supersetWith?.includes(g.name)),
+  ]);
+  return [...new Set([...withPartners, ...toDo, ...finished])];
 }
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -123,22 +153,21 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
   });
 
   // Native date input ref for mobile picker
-  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  // Starting an exercise moves its card to the top once the log reloads; the page follows it there
+  const listRef = useRef<HTMLDivElement>(null);
+  const followStarted = useRef(false);
+  useEffect(() => {
+    if (!followStarted.current) return;
+    followStarted.current = false;
+    listRef.current?.firstElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [log]);
 
   const [isPending, startTransition] = useTransition();
 
   // ── Date navigation ────────────────────────────────────────────
 
-  function navigateDay(delta: number) {
-    const next = addDays(selectedDate, delta);
-    if (next > today) return;
-    setSelectedDate(next);
-    const d = new Date(`${next}T00:00:00`);
-    setDisplayMonth({ year: d.getFullYear(), month: d.getMonth() });
-  }
-
-  function handleDateInputChange(val: string) {
-    if (!val || val > today) return;
+  function selectDay(val: string) {
     setSelectedDate(val);
     const d = new Date(`${val}T00:00:00`);
     setDisplayMonth({ year: d.getFullYear(), month: d.getMonth() });
@@ -412,14 +441,14 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     acc[e.exerciseName].push(e);
     return acc;
   }, {});
-  // Sort is stable, so completed exercises sink to the bottom while each half keeps its logged order
-  const groupedList = Object.entries(grouped)
-    .map(([name, entries]) => {
+  const groupedList = orderForDay(
+    Object.entries(grouped).map(([name, entries]) => {
       // Times are written to every entry of the exercise at once; entries logged afterwards have none yet
       const timed = entries.find((e) => e.startedAt || e.endedAt);
       return { name, entries, completed: entries.every((e) => e.completed), startedAt: timed?.startedAt, endedAt: timed?.endedAt, prescription: entries.find((e) => e.prescription)?.prescription };
-    })
-    .sort((a, b) => Number(a.completed) - Number(b.completed));
+    }),
+    filteredLog,
+  );
 
   const editGroup = groupedList.find((g) => g.name === editEntry?.exerciseName);
 
@@ -463,68 +492,33 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
       {/* ── Left: log ─────────────────────────────────────────── */}
       <div className="flex-1 min-w-0 space-y-4">
 
-        {/* Mobile date navigation — hidden on lg */}
-        <div className="flex lg:hidden items-center gap-2">
-          <button
-            onClick={() => navigateDay(-1)}
-            aria-label="Previous day"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg border hover:bg-muted transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <div className="relative flex-1">
-            <button
-              className="w-full min-h-11 flex items-center justify-center gap-1.5 rounded-lg border text-sm font-medium hover:bg-muted transition-colors"
-              onClick={() => dateInputRef.current?.showPicker?.()}
-            >
-              <CalendarDays className="w-4 h-4 text-muted-foreground shrink-0" />
-              {selectedLabel}
-            </button>
-            <input
-              ref={dateInputRef}
-              type="date"
-              value={selectedDate}
-              max={today}
-              onChange={(e) => handleDateInputChange(e.target.value)}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
-              tabIndex={-1}
-            />
-          </div>
-          <button
-            onClick={() => navigateDay(1)}
-            aria-label="Next day"
-            disabled={selectedDate >= today}
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-lg border hover:bg-muted transition-colors disabled:opacity-40 disabled:cursor-default"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        <DayNav date={selectedDate} label={selectedLabel} max={today} onChange={selectDay} />
 
         {/* Header */}
-        {/* Mobile: primary action full-width on its own row, secondary actions share the row below.
+        {/* Mobile: the tab and the date bar already say what this is, so the actions get the space, two per row.
             sm+: one right-aligned row that wraps under the title when the column is narrow. */}
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-3">
-          <div className="min-w-0">
-            <h3 className="font-semibold">Exercise Log</h3>
+          <div className="sr-only sm:not-sr-only min-w-0">
+            <h2 className="font-semibold">Exercise Log</h2>
             <p className="text-xs text-muted-foreground">{selectedLabel}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end">
             {filteredLog.length > 0 && (
-              <Button variant="ghost" size="sm" className="flex-1 sm:flex-none gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={handleClearDay} disabled={isPending}>
-                <X className="w-3.5 h-3.5" />Clear day
+              <Button variant="ghost" size="sm" className={`${ACTION_CLS} order-4 text-muted-foreground hover:text-destructive hover:bg-destructive/10`} onClick={handleClearDay} disabled={isPending}>
+                <Trash2 className="w-3.5 h-3.5" />Clear day
               </Button>
             )}
             {copySourceDates.length > 0 && (
-              <Button variant="outline" size="sm" className="flex-1 sm:flex-none gap-1.5" onClick={openCopySheet}>
+              <Button variant="outline" size="sm" className={`${ACTION_CLS} order-3`} onClick={openCopySheet}>
                 <Copy className="w-3.5 h-3.5" />Copy Day
               </Button>
             )}
             {plans.length > 0 && (
-              <Button variant="outline" size="sm" className="flex-1 sm:flex-none gap-1.5" onClick={openPlanSheet}>
+              <Button variant="outline" size="sm" className={`${ACTION_CLS} order-2`} onClick={openPlanSheet}>
                 <BookOpen className="w-3.5 h-3.5" />Log from Plan
               </Button>
             )}
-            <Button size="sm" className="basis-full sm:basis-auto order-first sm:order-last gap-1.5" onClick={() => setOpen(true)}>
+            <Button size="sm" className={`${ACTION_CLS} order-1`} onClick={() => setOpen(true)}>
               <Plus className="w-4 h-4" />Log Exercise
             </Button>
           </div>
@@ -542,9 +536,9 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
             <DialogHeader><DialogTitle>Log Exercise — {selectedLabel}</DialogTitle></DialogHeader>
             <form onSubmit={handleLog} className="space-y-4 mt-2">
               <div className="space-y-1.5">
-                <Label>Exercise</Label>
+                <Label htmlFor="exercise-name">Exercise</Label>
                 <div className="relative">
-                  <Input
+                  <Input id="exercise-name"
                     value={exerciseName}
                     onChange={(e) => { setExerciseName(e.target.value); setShowSuggestions(true); }}
                     onFocus={() => setShowSuggestions(true)}
@@ -576,14 +570,15 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
               </div>
               <div className="space-y-1.5">
                 <Label>Type <span className="text-muted-foreground font-normal">(optional)</span></Label>
-                <div className="flex gap-1.5 flex-wrap">
+                <div className="flex gap-2 flex-wrap">
                   {EXERCISE_TYPE_OPTIONS.map((type) => (
                     <button
                       key={type}
                       type="button"
-                      onClick={() => setExerciseType(exerciseType === type ? null : type)}
+                      aria-pressed={exerciseType === type}
+                    onClick={() => setExerciseType(exerciseType === type ? null : type)}
                       className={[
-                        "px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                        "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
                         exerciseType === type
                           ? "bg-primary text-primary-foreground border-primary"
                           : "bg-transparent text-muted-foreground border-border hover:border-primary/30 hover:text-foreground",
@@ -600,11 +595,11 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                 {sets.map((set, idx) => (
                   <div key={idx} className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground w-5 text-right shrink-0">{set.setNumber}</span>
-                    <Input type="number" min={1} value={set.reps} onChange={(e) => updateSet(idx, "reps", parseInt(e.target.value) || 0)} className="w-20" placeholder="Reps" />
-                    <Input type="number" min={0} step="any" value={set.weight} onChange={(e) => updateSet(idx, "weight", parseFloat(e.target.value) || 0)} className="w-20" placeholder="kg" />
+                    <Input type="number" min={1} value={set.reps} onChange={(e) => updateSet(idx, "reps", parseInt(e.target.value) || 0)} className="w-20" placeholder="Reps" aria-label={`Set ${set.setNumber} reps`} />
+                    <Input type="number" min={0} step="any" value={set.weight} onChange={(e) => updateSet(idx, "weight", parseFloat(e.target.value) || 0)} className="w-20" placeholder="kg" aria-label={`Set ${set.setNumber} kg`} />
                     <span className="text-xs text-muted-foreground shrink-0">kg</span>
                     {sets.length > 1 && (
-                      <Button type="button" variant="ghost" size="icon" className="size-11 md:size-7" onClick={() => removeSet(idx)}>
+                      <Button type="button" variant="ghost" size="icon" className="size-11 md:size-7" aria-label={`Remove set ${set.setNumber}`} onClick={() => removeSet(idx)}>
                         <Trash2 className="w-3.5 h-3.5 text-destructive" />
                       </Button>
                     )}
@@ -623,7 +618,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
         {/* ── Edit dialog ────────────────────────────────────── */}
         <Dialog open={!!editEntry} onOpenChange={(o) => { if (!o) setEditEntry(null); }}>
-          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Edit — {editEntry?.exerciseName}</DialogTitle>
               <ExerciseTimeLabel startedAt={editGroup?.startedAt} endedAt={editGroup?.endedAt} now={now} />
@@ -641,7 +636,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                     <Input type="number" min={0} step="any" value={set.weight} onChange={(e) => updateEditSet(idx, "weight", parseFloat(e.target.value) || 0)} className="w-20" placeholder="kg" aria-label={`Set ${set.setNumber} kg`} />
                     <span className="text-xs text-muted-foreground shrink-0">kg</span>
                     {editSets.length > 1 && (
-                      <Button type="button" variant="ghost" size="icon" className="size-11 md:size-7" onClick={() => removeEditSet(idx)}>
+                      <Button type="button" variant="ghost" size="icon" className="size-11 md:size-7" aria-label={`Remove set ${set.setNumber}`} onClick={() => removeEditSet(idx)}>
                         <Trash2 className="w-3.5 h-3.5 text-destructive" />
                       </Button>
                     )}
@@ -692,9 +687,10 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                         <button
                           key={plan.id}
                           type="button"
-                          onClick={() => handlePlanSelect(plan.id)}
+                          aria-pressed={plan.id === selectedPlanId}
+                    onClick={() => handlePlanSelect(plan.id)}
                           className={[
-                            "px-3 py-1.5 rounded-full text-sm font-medium border transition-all",
+                            "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-sm font-medium border transition-all",
                             plan.id === selectedPlanId
                               ? "bg-primary text-primary-foreground border-primary"
                               : "bg-background text-foreground border-border hover:border-primary/40",
@@ -710,12 +706,13 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                 {/* Exercise configuration */}
                 <div className="space-y-4">
                   {/* Day picker — always visible so the user can swap to any plan day */}
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {selectedPlan?.days.map((planDay) => (
                       <button
                         key={planDay.day}
                         type="button"
-                        onClick={() => handleBorrowDaySelect(planDay.day)}
+                        aria-pressed={borrowDay === planDay.day}
+                    onClick={() => handleBorrowDaySelect(planDay.day)}
                         className={[
                           "flex flex-col items-center px-3 py-2 rounded-xl border text-xs font-medium transition-all",
                           borrowDay === planDay.day
@@ -724,7 +721,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                         ].join(" ")}
                       >
                         <span>{planDay.day.slice(0, 3)}</span>
-                        <span className="text-[10px] font-normal opacity-70 mt-0.5">
+                        <span className="text-xs font-normal mt-0.5">
                           {planDay.label ?? `${planDay.exercises.length} ex`}
                         </span>
                       </button>
@@ -876,10 +873,10 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
             )}
           </div>
         ) : (
-          <div className="grid gap-3">
+          <div ref={listRef} className="grid gap-3">
             {groupedList.map(({ name, entries, completed, startedAt, endedAt, prescription }) => (
-              <Card key={name} className={completed ? "opacity-60" : undefined}>
-                <CardHeader className="pb-2 pt-4 flex flex-row items-center justify-between gap-2">
+              <Card key={name} className={completed ? "bg-muted/40 shadow-none" : undefined}>
+                <CardHeader className="flex flex-row items-center justify-between gap-2">
                   <CardTitle className={["text-sm min-w-0 wrap-break-word", completed ? "line-through text-muted-foreground" : ""].join(" ")}>{name}</CardTitle>
                   <div className="flex items-center gap-1 shrink-0">
                   <ExerciseTimer
@@ -890,6 +887,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                     endedAt={endedAt}
                     completed={completed}
                     now={now}
+                    onStarted={() => { followStarted.current = true; }}
                     onUpdate={onUpdate}
                   />
                   <button
@@ -908,7 +906,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                   </button>
                   </div>
                 </CardHeader>
-                <CardContent className="pb-4 space-y-3">
+                <CardContent className="space-y-3">
                   <ExerciseGuide prescription={prescription} {...guideProps(name)} />
                   <Table>
                     <TableHeader>
@@ -927,27 +925,29 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                             <TableCell className="text-right">
                               <Badge variant="outline" className="text-xs">{set.seconds !== undefined ? `${set.seconds} s` : set.reps}</Badge>
                             </TableCell>
-                            <TableCell className="text-right text-xs font-medium">{set.weight} kg</TableCell>
-                            <TableCell>
-                              {setIdx === 0 && (
-                                <div className="flex items-center gap-0.5">
+                            <TableCell className="text-right text-xs font-medium">{set.weight > 0 ? `${set.weight} kg` : "—"}</TableCell>
+                            {/* One cell beside all the sets, so the buttons don't stretch the first row */}
+                            {setIdx === 0 && (
+                              <TableCell rowSpan={entry.sets.length} className="align-top py-0 pr-0">
+                                <div className="flex items-center justify-end gap-0.5">
                                   <Button
                                     variant="ghost" size="icon" className="size-11 md:size-7"
+                                    aria-label={`Edit ${name}`}
                                     onClick={() => openEdit(entry)}
                                     disabled={isPending}
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </Button>
-                                  <Button
-                                    variant="ghost" size="icon" className="size-11 md:size-7"
-                                    onClick={() => handleDeleteEntry(entry.id)}
+                                  <DeleteButton
+                                    name={name}
+                                    consequence={`Its ${entry.sets.length} logged ${entry.sets.length === 1 ? "set" : "sets"} will be removed from ${selectedLabel}.`}
+                                    className="size-11 md:size-7"
+                                    onDelete={() => handleDeleteEntry(entry.id)}
                                     disabled={isPending}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                                  </Button>
+                                  />
                                 </div>
-                              )}
-                            </TableCell>
+                              </TableCell>
+                            )}
                           </TableRow>
                         ))
                       )}
@@ -963,7 +963,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
       {/* ── Right: calendar — desktop only ────────────────────── */}
       <div className="hidden lg:block w-64 shrink-0">
         <Card>
-          <CardContent className="pt-4 pb-4 px-3">
+          <CardContent className="px-3">
             <div className="flex items-center justify-between mb-3">
               <button
                 onClick={() => setDisplayMonth(({ year: y, month: m }) => m === 0 ? { year: y - 1, month: 11 } : { year: y, month: m - 1 })}
@@ -1033,7 +1033,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
       {/* ── Clear day confirmation ─────────────────────────────── */}
       <Dialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
-        <DialogContent className="max-w-sm">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Clear workout log?</DialogTitle>
           </DialogHeader>
@@ -1097,7 +1097,7 @@ function ExerciseSetEditor({ exerciseName, options, prescription, sets, onChoose
         {prescription && <p className="text-xs text-muted-foreground">{formatPrescription(prescription)}</p>}
       </div>
       {options.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {options.map((option) => (
             <button
               key={option}
@@ -1133,6 +1133,7 @@ function ExerciseSetEditor({ exerciseName, options, prescription, sets, onChoose
               <button
                 type="button"
                 onClick={() => onRemove(i)}
+                aria-label={`Remove set ${set.setNumber} of ${exerciseName}`}
                 className="ml-auto size-11 md:size-6 flex items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
               >
                 <Trash2 className="w-3 h-3" />
@@ -1144,7 +1145,7 @@ function ExerciseSetEditor({ exerciseName, options, prescription, sets, onChoose
       <button
         type="button"
         onClick={onAdd}
-        className="flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+        className="min-h-11 md:min-h-0 -my-1.5 md:my-0 flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
       >
         <Plus className="w-3 h-3" />Add set
       </button>

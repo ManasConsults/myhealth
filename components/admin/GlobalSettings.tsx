@@ -33,9 +33,9 @@ export function GlobalSettingsPanel({ settings }: Props) {
   return (
     <div className="space-y-4 max-w-sm">
       <div className="space-y-1.5">
-        <Label>Default TDEE Formula</Label>
+        <Label htmlFor="tdee-formula">Default TDEE Formula</Label>
         <Select items={FORMULA_LABELS} value={formula} onValueChange={(v) => setFormula(v as TDEEFormula)}>
-          <SelectTrigger>
+          <SelectTrigger id="tdee-formula">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

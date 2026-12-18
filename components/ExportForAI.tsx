@@ -154,16 +154,16 @@ export function ExportForAI() {
 
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader>
         <CardTitle className="text-sm font-medium">Export for AI</CardTitle>
         <p className="text-xs text-muted-foreground">
           Copy your log to paste into ChatGPT, Claude or Gemini. Nothing is shared until you paste or upload it.
         </p>
       </CardHeader>
-      <CardContent className="pb-5 space-y-5">
+      <CardContent className="space-y-5">
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">Range</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {PRESETS.map((p) => (
               <Chip key={p.value} pressed={preset === p.value} onClick={() => selectPreset(p.value)}>
                 {p.label}
@@ -197,7 +197,7 @@ export function ExportForAI() {
 
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">Include</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {EXPORT_SECTIONS.map((s) => (
               <Chip key={s} pressed={sections.has(s)} onClick={() => toggleSection(s)}>
                 {EXPORT_SECTION_LABELS[s]}
@@ -238,7 +238,7 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () =>
       aria-pressed={pressed}
       onClick={onClick}
       className={[
-        "min-h-11 md:min-h-8 px-3 inline-flex items-center gap-1 rounded-full text-xs font-medium border transition-all",
+        "min-w-11 min-h-11 md:min-h-8 px-3 inline-flex items-center justify-center gap-1 rounded-full text-xs font-medium border transition-all",
         pressed
           ? "bg-primary text-primary-foreground border-primary"
           : "bg-transparent text-muted-foreground border-border hover:border-primary/30 hover:text-foreground",

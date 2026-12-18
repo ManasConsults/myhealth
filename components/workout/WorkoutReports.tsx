@@ -4,22 +4,19 @@ import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dumbbell, Calendar, TrendingUp, Layers, Timer } from "lucide-react";
 import type { WorkoutLogEntry } from "@/lib/types";
+import { ExerciseProgression } from "@/components/workout/ExerciseProgression";
+import { PersonalBests } from "@/components/workout/PersonalBests";
+import { BarChart } from "@/components/workout/ReportCharts";
 import { exerciseTimes } from "@/components/workout/WorkoutTimer";
 import { formatDuration, toLocalISODate } from "@/lib/utils";
 
 type Period = "week" | "month" | "year";
 
-interface Bar {
+// One bar: the inclusive range of dates it adds up
+interface Bucket {
   label: string;
-  value: number;
-}
-
-interface Session {
-  date: string;
-  maxWeight: number;
-  totalReps: number;
-  volume: number;
-  totalSets: number;
+  from: string;
+  to: string;
 }
 
 interface Props {
@@ -30,94 +27,112 @@ function toLocal(s: string): Date {
   return new Date(s + "T00:00:00");
 }
 
+function addDays(date: string, days: number): string {
+  const d = toLocal(date);
+  d.setDate(d.getDate() + days);
+  return toLocalISODate(d);
+}
+
 function entryVol(e: WorkoutLogEntry): number {
   return e.sets.reduce((sum, s) => sum + s.weight * s.reps, 0);
 }
 
-// Week: one bar per day · Month: four weekly bars · Year: one bar per calendar month
-function bucketBars(period: Period, byDate: Map<string, number>, today: string): Bar[] {
+// "Dec 12–18" / "Nov 28 – Dec 4"
+function weekLabel(from: string, to: string): string {
+  const start = toLocal(from);
+  const end = toLocal(to);
+  const day = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return start.getMonth() === end.getMonth() ? `${day(start)}–${end.getDate()}` : `${day(start)} – ${day(end)}`;
+}
+
+// Week: 7 days · Month: 4 full weeks · Year: 12 calendar months. Empty ones stay, so gaps in training show.
+function periodBuckets(period: Period, today: string): Bucket[] {
   if (period === "week") {
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      return {
-        label: d.toLocaleDateString("en-US", { weekday: "short" }),
-        value: Math.round(byDate.get(toLocalISODate(d)) ?? 0),
-      };
+      const date = addDays(today, i - 6);
+      return { label: toLocal(date).toLocaleDateString("en-US", { weekday: "short" }), from: date, to: date };
     });
   }
-
   if (period === "month") {
-    const weeks: Bar[] = [
-      { label: "Wk 4", value: 0 },
-      { label: "Wk 3", value: 0 },
-      { label: "Wk 2", value: 0 },
-      { label: "Wk 1", value: 0 },
-    ];
-    const todayMs = toLocal(today).getTime();
-    for (const [date, value] of byDate) {
-      const daysAgo = Math.floor((todayMs - toLocal(date).getTime()) / 86400000);
-      const wi = Math.min(3, Math.floor(daysAgo / 7));
-      weeks[3 - wi].value += value;
-    }
-    return weeks.map((w) => ({ ...w, value: Math.round(w.value) }));
+    return Array.from({ length: 4 }, (_, i) => {
+      const to = addDays(today, (i - 3) * 7);
+      const from = addDays(to, -6);
+      return { label: weekLabel(from, to), from, to };
+    });
   }
+  const now = toLocal(today);
+  return Array.from({ length: 12 }, (_, i) => {
+    const first = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+    return { label: first.toLocaleDateString("en-US", { month: "short" }), from: toLocalISODate(first), to: toLocalISODate(last) };
+  });
+}
 
-  // Year: aggregate by calendar month
-  const byMonth = new Map<string, number>();
-  for (const [date, value] of byDate) {
-    const key = date.slice(0, 7);
-    byMonth.set(key, (byMonth.get(key) ?? 0) + value);
-  }
-  return Array.from(byMonth.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, vol]) => ({
-      label: toLocal(key + "-01").toLocaleDateString("en-US", { month: "short" }),
-      value: Math.round(vol),
-    }));
+function toBars(buckets: Bucket[], byDate: Map<string, number>) {
+  return buckets.map(({ label, from, to }) => ({
+    label,
+    value: Math.round([...byDate].reduce((sum, [date, value]) => (date >= from && date <= to ? sum + value : sum), 0)),
+  }));
+}
+
+function summarize(log: WorkoutLogEntry[]) {
+  return {
+    days: new Set(log.map((e) => e.date)).size,
+    volume: Math.round(log.reduce((sum, e) => sum + entryVol(e), 0)),
+    sets: log.reduce((sum, e) => sum + e.sets.length, 0),
+    exercises: new Set(log.map((e) => e.exerciseName)).size,
+  };
+}
+
+function Change({ value, unit = "" }: { value: number; unit?: string }) {
+  return (
+    <p className={`text-xs font-medium tabular-nums ${value > 0 ? "text-success" : "text-muted-foreground"}`} data-testid="change">
+      {value === 0 ? "No change" : `${value > 0 ? "+" : "−"}${Math.abs(value).toLocaleString()}${unit}`}
+    </p>
+  );
 }
 
 export function WorkoutReports({ log }: Props) {
   const [period, setPeriod] = useState<Period>("week");
-  const [selectedExercise, setSelectedExercise] = useState("");
 
   const today = useMemo(() => toLocalISODate(new Date()), []);
+  const buckets = useMemo(() => periodBuckets(period, today), [period, today]);
+  const startDate = buckets[0].from;
+  const periodDays = Math.round((toLocal(today).getTime() - toLocal(startDate).getTime()) / 86400000) + 1;
 
-  const startDate = useMemo(() => {
-    const d = new Date();
-    if (period === "week") d.setDate(d.getDate() - 6);
-    else if (period === "month") d.setDate(d.getDate() - 29);
-    else d.setDate(d.getDate() - 364);
-    return toLocalISODate(d);
-  }, [period]);
+  // Logging from a plan fills in sets before they're done, so today counts only what's ticked off.
+  // Past days count in full: older workouts were often never ticked.
+  const doneLog = useMemo(() => log.filter((e) => e.date < today || (e.date === today && e.completed)), [log, today]);
+  const hasUnfinishedToday = log.some((e) => e.date === today && !e.completed);
 
-  const periodLog = useMemo(
-    () => log.filter((e) => e.date >= startDate && e.date <= today),
-    [log, startDate, today]
+  const periodLog = useMemo(() => doneLog.filter((e) => e.date >= startDate), [doneLog, startDate]);
+
+  const stats = useMemo(() => summarize(periodLog), [periodLog]);
+
+  // The same number of days just before this period. Only once the log reaches back that far:
+  // comparing with days before the first workout would show a huge, meaningless gain.
+  const previousStart = addDays(startDate, -periodDays);
+  const previous = useMemo(
+    () =>
+      doneLog.some((e) => e.date <= previousStart)
+        ? summarize(doneLog.filter((e) => e.date >= previousStart && e.date < startDate))
+        : null,
+    [doneLog, previousStart, startDate]
   );
 
-  const stats = useMemo(() => {
-    const days = new Set(periodLog.map((e) => e.date)).size;
-    const volume = Math.round(periodLog.reduce((s, e) => s + entryVol(e), 0));
-    const sets = periodLog.reduce((s, e) => s + e.sets.length, 0);
-    const exercises = new Set(periodLog.map((e) => e.exerciseName)).size;
-    return { days, volume, sets, exercises };
-  }, [periodLog]);
+  const volumeBars = useMemo(() => {
+    const byDate = new Map<string, number>();
+    for (const e of periodLog) byDate.set(e.date, (byDate.get(e.date) ?? 0) + entryVol(e));
+    return toBars(buckets, byDate);
+  }, [periodLog, buckets]);
 
-  const volByDate = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const e of periodLog) {
-      map.set(e.date, (map.get(e.date) ?? 0) + entryVol(e));
-    }
-    return map;
-  }, [periodLog]);
-
-  const volumeBars = useMemo(() => bucketBars(period, volByDate, today), [period, volByDate, today]);
-
-  // Gym time per day = sum of finished exercise durations; a timer still running has no length yet
+  // Gym time per day = sum of finished exercise durations; a timer still running has no length yet.
+  // Uses the whole log: timed minutes were spent whether or not the exercise is ticked off.
   const gymMinutesByDate = useMemo(() => {
     const byDate = new Map<string, WorkoutLogEntry[]>();
-    for (const e of periodLog) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+    for (const e of log) {
+      if (e.date >= startDate && e.date <= today) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+    }
     const map = new Map<string, number>();
     for (const [date, entries] of byDate) {
       const minutes = exerciseTimes(entries)
@@ -126,47 +141,11 @@ export function WorkoutReports({ log }: Props) {
       if (minutes > 0) map.set(date, minutes);
     }
     return map;
-  }, [periodLog]);
+  }, [log, startDate, today]);
 
-  const gymBars = useMemo(() => bucketBars(period, gymMinutesByDate, today), [period, gymMinutesByDate, today]);
-  const maxGymBar = Math.max(...gymBars.map((b) => b.value), 1);
+  const gymBars = useMemo(() => toBars(buckets, gymMinutesByDate), [buckets, gymMinutesByDate]);
   const gymTotalMin = [...gymMinutesByDate.values()].reduce((a, b) => a + b, 0);
   const gymAvgMin = gymMinutesByDate.size ? gymTotalMin / gymMinutesByDate.size : 0;
-
-  const maxVolBar = Math.max(...volumeBars.map((b) => b.value), 1);
-  const periodDays = period === "week" ? 7 : period === "month" ? 30 : 365;
-
-  const exerciseNames = useMemo(
-    () => Array.from(new Set(log.map((e) => e.exerciseName))).sort(),
-    [log]
-  );
-
-  const effectiveExercise = selectedExercise || exerciseNames[0] || "";
-
-  const sessions = useMemo((): Session[] => {
-    if (!effectiveExercise) return [];
-    const byDate = new Map<string, WorkoutLogEntry[]>();
-    for (const e of periodLog) {
-      if (e.exerciseName !== effectiveExercise) continue;
-      const arr = byDate.get(e.date) ?? [];
-      arr.push(e);
-      byDate.set(e.date, arr);
-    }
-    return Array.from(byDate.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, entries]) => {
-        const allSets = entries.flatMap((e) => e.sets);
-        const maxWeight = Math.max(...allSets.map((s) => s.weight));
-        const totalReps = allSets.reduce((s, set) => s + set.reps, 0);
-        const volume = Math.round(allSets.reduce((s, set) => s + set.weight * set.reps, 0));
-        return { date, maxWeight, totalReps, volume, totalSets: allSets.length };
-      });
-  }, [periodLog, effectiveExercise]);
-
-  const maxSessWeight = Math.max(...sessions.map((s) => s.maxWeight), 1);
-
-  const displayDate = (d: string) =>
-    toLocal(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
   if (log.length === 0) {
     return (
@@ -179,107 +158,110 @@ export function WorkoutReports({ log }: Props) {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Period selector */}
-      <div className="flex gap-2">
-        {(["week", "month", "year"] as Period[]).map((p) => (
-          <button
-            key={p}
-            onClick={() => setPeriod(p)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium capitalize transition-colors min-h-11 ${
-              period === p
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-            }`}
-          >
-            {p === "week" ? "Week" : p === "month" ? "Month" : "Year"}
-          </button>
-        ))}
+    <div className="space-y-4">
+      <ExerciseProgression log={doneLog} />
+
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2">
+        <h2 className="text-base font-semibold">Training totals</h2>
+        <div className="flex gap-1 p-1 rounded-xl bg-muted w-full sm:w-auto sm:inline-flex">
+          {(["week", "month", "year"] as Period[]).map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={period === p}
+              onClick={() => setPeriod(p)}
+              className={[
+                "flex-1 sm:flex-none min-h-11 md:min-h-0 px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize",
+                period === p
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              ].join(" ")}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
       </div>
+      {hasUnfinishedToday && (
+        <p className="text-xs text-muted-foreground">Today&apos;s exercises are added once you mark them done.</p>
+      )}
+
+      <p className="text-xs text-muted-foreground" data-testid="comparison-note">
+        {previous
+          ? `Changes are compared with the ${periodDays} days before.`
+          : `Changes will show once your log also covers the ${periodDays} days before.`}
+      </p>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <Card>
-          <CardContent className="pt-5 pb-4">
+          <CardContent>
             <div className="flex items-center gap-2 mb-1">
               <Calendar className="w-4 h-4 text-chart-1" />
               <span className="text-xs text-muted-foreground">Days Trained</span>
             </div>
             <p className="text-2xl font-bold">{stats.days}</p>
             <p className="text-xs text-muted-foreground">of {periodDays} days</p>
+            {previous && <Change value={stats.days - previous.days} />}
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="pt-5 pb-4">
+          <CardContent>
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="w-4 h-4 text-chart-2" />
               <span className="text-xs text-muted-foreground">Volume</span>
             </div>
             <p className="text-2xl font-bold">{stats.volume.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground">kg lifted</p>
+            {/* No percentage exists against zero */}
+            {previous && previous.volume > 0 && <Change value={Math.round((stats.volume / previous.volume - 1) * 100)} unit="%" />}
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="pt-5 pb-4">
+          <CardContent>
             <div className="flex items-center gap-2 mb-1">
               <Layers className="w-4 h-4 text-chart-3" />
               <span className="text-xs text-muted-foreground">Sets</span>
             </div>
             <p className="text-2xl font-bold">{stats.sets}</p>
             <p className="text-xs text-muted-foreground">logged</p>
+            {previous && <Change value={stats.sets - previous.sets} />}
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="pt-5 pb-4">
+          <CardContent>
             <div className="flex items-center gap-2 mb-1">
               <Dumbbell className="w-4 h-4 text-chart-4" />
               <span className="text-xs text-muted-foreground">Exercises</span>
             </div>
             <p className="text-2xl font-bold">{stats.exercises}</p>
             <p className="text-xs text-muted-foreground">unique</p>
+            {previous && <Change value={stats.exercises - previous.exercises} />}
           </CardContent>
         </Card>
       </div>
 
-      {/* Volume trend chart */}
+      <PersonalBests key={period} log={doneLog} from={startDate} />
+
+      {/* Charts are keyed by period so the picked bar starts over at the latest one */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader>
           <CardTitle className="text-base">Volume Trend</CardTitle>
         </CardHeader>
         <CardContent>
           {periodLog.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">No workouts in this period</p>
           ) : (
-            <div>
-              <div className="flex items-end h-28 gap-1 mb-1">
-                {volumeBars.map((bar, i) => (
-                  <div key={i} className="flex flex-col justify-end flex-1 h-full">
-                    <div
-                      title={`${bar.value.toLocaleString()} kg`}
-                      className="w-full rounded-t-sm bg-chart-1 transition-all duration-500"
-                      style={{ height: `${Math.max(2, (bar.value / maxVolBar) * 100)}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-1">
-                {volumeBars.map((bar, i) => (
-                  <div key={i} className="flex-1 text-center">
-                    <span className="text-[10px] text-muted-foreground">{bar.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <BarChart key={period} name="Volume" bars={volumeBars} format={(kg) => kg.toLocaleString() + (period === "year" ? " kg" : "")} barClassName="bg-chart-1" />
           )}
         </CardContent>
       </Card>
 
-      {/* Gym time chart */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Timer className="w-4 h-4 text-chart-5" />Gym Time
@@ -295,115 +277,7 @@ export function WorkoutReports({ log }: Props) {
           {gymMinutesByDate.size === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">No timed workouts in this period</p>
           ) : (
-            <div>
-              <div className="flex items-end h-28 gap-1 mb-1">
-                {gymBars.map((bar, i) => (
-                  <div key={i} className="flex flex-col justify-end flex-1 h-full">
-                    <div
-                      title={formatDuration(bar.value * 60000)}
-                      className="w-full rounded-t-sm bg-chart-5 transition-all duration-500"
-                      style={{ height: `${Math.max(2, (bar.value / maxGymBar) * 100)}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-1">
-                {gymBars.map((bar, i) => (
-                  <div key={i} className="flex-1 text-center">
-                    <span className="text-[10px] text-muted-foreground">{bar.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Exercise progression */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <CardTitle className="text-base">Exercise Progression</CardTitle>
-            {exerciseNames.length > 0 && (
-              <select
-                value={effectiveExercise}
-                onChange={(e) => setSelectedExercise(e.target.value)}
-                className="text-base sm:text-sm border border-input rounded-lg px-3 bg-background min-h-11 sm:h-9 sm:min-h-0"
-              >
-                {exerciseNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {sessions.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-6 text-center">No data for this exercise</p>
-          ) : (
-            <>
-              {/* Weight progression bar chart */}
-              <div>
-                <p className="text-xs text-muted-foreground mb-2">Max weight per session (kg)</p>
-                <div className="flex items-end h-20 gap-1">
-                  {sessions.slice(-20).map((s, i) => (
-                    <div key={i} className="flex flex-col justify-end flex-1 h-full">
-                      <div
-                        title={`${s.maxWeight} kg — ${displayDate(s.date)}`}
-                        className="w-full rounded-t-sm bg-chart-2 transition-all duration-500"
-                        style={{ height: `${Math.max(4, (s.maxWeight / maxSessWeight) * 100)}%` }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Sessions table */}
-              <div className="overflow-x-auto -mx-4 px-4">
-                <table className="w-full text-sm min-w-80">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="text-left py-2 pr-3 text-xs font-medium text-muted-foreground">Date</th>
-                      <th className="text-right py-2 pr-3 text-xs font-medium text-muted-foreground">Max Weight</th>
-                      <th className="text-right py-2 pr-3 text-xs font-medium text-muted-foreground">Sets</th>
-                      <th className="text-right py-2 pr-3 text-xs font-medium text-muted-foreground">Reps</th>
-                      <th className="text-right py-2 text-xs font-medium text-muted-foreground">Volume</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sessions.map((s, i) => {
-                      const prev = sessions[i - 1];
-                      const delta = prev ? s.maxWeight - prev.maxWeight : 0;
-                      return (
-                        <tr key={s.date} className="border-b border-border/40 last:border-0">
-                          <td className="py-2.5 pr-3 text-muted-foreground">{displayDate(s.date)}</td>
-                          <td className="py-2.5 pr-3 text-right font-medium tabular-nums">
-                            {s.maxWeight} kg
-                            {delta !== 0 && (
-                              <span
-                                className={`ml-1 text-[10px] ${
-                                  delta > 0 ? "text-chart-2" : "text-destructive"
-                                }`}
-                              >
-                                {delta > 0 ? "+" : ""}
-                                {delta}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 pr-3 text-right tabular-nums">{s.totalSets}</td>
-                          <td className="py-2.5 pr-3 text-right tabular-nums">{s.totalReps}</td>
-                          <td className="py-2.5 text-right text-muted-foreground tabular-nums">
-                            {s.volume} kg
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
+            <BarChart key={period} name="Gym time" bars={gymBars} format={(min) => formatDuration(min * 60000)} barClassName="bg-chart-5" />
           )}
         </CardContent>
       </Card>

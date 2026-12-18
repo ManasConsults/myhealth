@@ -155,9 +155,9 @@ function barColorClass(cal: number, target: number | null, isGap: boolean): stri
   if (cal === 0) return "bg-muted/40";
   if (!target) return "bg-primary/70";
   const r = cal / target;
-  if (r >= 0.9 && r <= 1.15) return "bg-green-500";
-  if (r >= 0.7) return "bg-amber-400";
-  if (r >= 0.5) return "bg-orange-500";
+  if (r >= 0.9 && r <= 1.15) return "bg-success";
+  if (r >= 0.7) return "bg-chart-3";
+  if (r >= 0.5) return "bg-destructive/50";
   return "bg-destructive";
 }
 
@@ -172,11 +172,11 @@ function StatCard({ label, value, sub, highlight, warn }: {
 }) {
   return (
     <div className="rounded-xl border bg-card px-3 py-2.5 space-y-0.5">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className={`text-lg font-bold leading-tight ${highlight ? "text-green-500" : warn ? "text-destructive" : ""}`}>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`text-lg font-bold leading-tight ${highlight ? "text-success" : warn ? "text-destructive" : ""}`}>
         {value}
       </p>
-      {sub && <p className="text-[10px] text-muted-foreground">{sub}</p>}
+      {sub && <p className="text-xs text-muted-foreground">{sub}</p>}
     </div>
   );
 }
@@ -262,7 +262,8 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
           <button
             key={p}
             type="button"
-            onClick={() => setPeriod(p)}
+            aria-pressed={period === p}
+                    onClick={() => setPeriod(p)}
             className={[
               "flex-1 sm:flex-none min-h-11 md:min-h-0 px-4 py-1.5 rounded-lg text-sm font-medium transition-all capitalize",
               period === p
@@ -324,19 +325,19 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
             <div className="px-4 py-2.5 border-b bg-muted/30 flex items-center justify-between gap-3">
               <p className="text-sm font-semibold">
                 {period === "week" ? "This Week" : period === "month" ? "This Month" : "This Year"}
-                {period === "year" && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">avg kcal/day per month</span>}
+                {period === "year" && <span className="ml-1.5 text-xs font-normal text-muted-foreground">avg kcal/day per month</span>}
               </p>
               {macroTargets && (
                 <div className="flex items-center gap-1.5 shrink-0">
                   <div className="w-5 border-t-2 border-dashed border-primary/60" />
-                  <span className="text-[11px] text-muted-foreground">{macroTargets.calories} kcal target</span>
+                  <span className="text-xs text-muted-foreground">{macroTargets.calories} kcal target</span>
                 </div>
               )}
             </div>
             <div className="px-4 pt-4 pb-3 overflow-x-auto">
               <div className="min-w-max">
                 {/* Bars */}
-                <div className={`flex gap-1.5 items-end relative`} style={{ height: `${BAR_H}px` }}>
+                <div role="img" aria-label={`Calories: ${bars.map((b) => `${b.label} ${b.cal > 0 ? `${b.cal} kcal` : "none"}`).join(", ")}`} className="flex gap-1.5 items-end relative" style={{ height: `${BAR_H}px` }}>
                   {targetLinePct !== null && targetLinePct <= 100 && (
                     <div
                       className="absolute left-0 right-0 border-t-2 border-dashed border-primary/50 pointer-events-none"
@@ -366,9 +367,11 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
                 <div className="flex gap-1.5 mt-1.5">
                   {bars.map((bar) => (
                     <div key={bar.key} className={`${barW} text-center`}>
-                      <span className={`text-[10px] ${bar.isToday ? "text-primary font-bold" : "text-muted-foreground"}`}>
+                      <span className={`text-xs ${bar.isToday ? "text-primary font-bold" : "text-muted-foreground"}`}>
                         {bar.label}
                       </span>
+                      {/* Touch screens have no hover, so show the value where there is room */}
+                      {period === "week" && <p className="text-xs tabular-nums">{bar.cal > 0 ? bar.cal.toLocaleString() : "–"}</p>}
                     </div>
                   ))}
                 </div>
@@ -379,9 +382,9 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
             <div className="px-4 pb-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t pt-3">
               {macroTargets ? (
                 <>
-                  <LegendItem color="bg-green-500" label="On target (90–115%)" />
-                  <LegendItem color="bg-amber-400" label="70–90% of target" />
-                  <LegendItem color="bg-orange-500" label="50–70% of target" />
+                  <LegendItem color="bg-success" label="On target (90–115%)" />
+                  <LegendItem color="bg-chart-3" label="70–90% of target" />
+                  <LegendItem color="bg-destructive/50" label="50–70% of target" />
                   <LegendItem color="bg-destructive" label="Under 50%" />
                   <LegendItem color="bg-destructive/15" label="Gap day" dashed />
                 </>
@@ -396,14 +399,14 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
             <div className="rounded-xl border bg-card overflow-hidden">
               <div className="px-4 py-2.5 border-b bg-muted/30">
                 <p className="text-sm font-semibold">Macro Averages</p>
-                <p className="text-[11px] text-muted-foreground">Per logged day vs. daily target</p>
+                <p className="text-xs text-muted-foreground">Per logged day vs. daily target</p>
               </div>
               <div className="px-4 py-3 space-y-3">
                 {[
                   { label: "Calories", avg: stats.avgCal, target: macroTargets.calories, unit: "kcal", bar: "bg-primary" },
-                  { label: "Protein", avg: Math.round(stats.avgPro), target: macroTargets.protein, unit: "g", bar: "bg-blue-500" },
-                  { label: "Carbs", avg: Math.round(stats.avgCarbs), target: macroTargets.carbs, unit: "g", bar: "bg-amber-500" },
-                  { label: "Fat", avg: Math.round(stats.avgFat), target: macroTargets.fat, unit: "g", bar: "bg-red-500" },
+                  { label: "Protein", avg: Math.round(stats.avgPro), target: macroTargets.protein, unit: "g", bar: "bg-chart-1" },
+                  { label: "Carbs", avg: Math.round(stats.avgCarbs), target: macroTargets.carbs, unit: "g", bar: "bg-chart-3" },
+                  { label: "Fat", avg: Math.round(stats.avgFat), target: macroTargets.fat, unit: "g", bar: "bg-chart-4" },
                 ].map((m) => {
                   const pct = m.target > 0 && m.avg > 0 ? Math.min(120, Math.round((m.avg / m.target) * 100)) : 0;
                   const displayPct = m.avg > 0 && m.target > 0 ? Math.round((m.avg / m.target) * 100) : null;
@@ -414,12 +417,12 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
                         <span className="text-muted-foreground text-right">
                           {m.avg > 0 ? m.avg.toLocaleString() : "—"}
                           {m.unit}
-                          <span className="mx-1 opacity-50">/</span>
+                          <span className="mx-1">/</span>
                           {m.target}{m.unit}
                           {displayPct !== null && (
                             <span className={[
                               "ml-1.5 font-semibold",
-                              displayPct >= 90 && displayPct <= 115 ? "text-green-500"
+                              displayPct >= 90 && displayPct <= 115 ? "text-success"
                                 : displayPct < 70 ? "text-destructive"
                                 : "text-foreground",
                             ].join(" ")}>
@@ -444,7 +447,7 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
           {/* Water */}
           <div className="rounded-xl border bg-card overflow-hidden">
             <div className="px-4 py-2.5 border-b bg-muted/30 flex items-center gap-2">
-              <Droplets className="w-4 h-4 text-blue-400" />
+              <Droplets className="w-4 h-4 text-chart-2" />
               <p className="text-sm font-semibold">Water Intake</p>
             </div>
             <div className="px-4 py-3 space-y-2">
@@ -462,7 +465,7 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
                   {stats.avgWater > 0 && (
                     <span className={[
                       "ml-1.5 font-semibold",
-                      stats.avgWater >= WATER_TARGET_ML ? "text-green-500" : "",
+                      stats.avgWater >= WATER_TARGET_ML ? "text-success" : "",
                     ].join(" ")}>
                       ({Math.round((stats.avgWater / WATER_TARGET_ML) * 100)}%)
                     </span>
@@ -472,7 +475,7 @@ export function NutritionReports({ allEntries, waterLog, macroTargets }: Props) 
               {stats.avgWater > 0 && (
                 <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-blue-400 transition-all"
+                    className="h-full rounded-full bg-chart-2 transition-all"
                     style={{ width: `${Math.min(100, (stats.avgWater / WATER_TARGET_ML) * 100)}%` }}
                   />
                 </div>
@@ -513,7 +516,7 @@ function LegendItem({ color, label, dashed }: { color: string; label: string; da
   return (
     <div className="flex items-center gap-1.5">
       <span className={`w-2.5 h-2.5 rounded-sm ${color} ${dashed ? "border border-dashed border-destructive/50" : ""}`} />
-      <span className="text-[10px] text-muted-foreground">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
     </div>
   );
 }
