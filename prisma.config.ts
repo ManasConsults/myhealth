@@ -9,6 +9,7 @@ export default defineConfig({
     seed: "node node_modules/tsx/dist/cli.mjs prisma/seed.ts",
   },
   datasource: {
-    url: process.env.DATABASE_URL ?? "",
+    // Migrations take a session lock, which Neon's pooler can leave held after the command ends and block the next run
+    url: (process.env.DATABASE_URL ?? "").replace("-pooler.", "."),
   },
 });
