@@ -236,6 +236,28 @@ export function ExerciseTimer({ date, isToday, exerciseName, startedAt, endedAt,
   );
 }
 
+// ── Read-only exercise time ──────────────────────────────────────────────────
+
+interface ExerciseTimeLabelProps {
+  startedAt?: string;
+  endedAt?: string;
+  now: number;
+}
+
+export function ExerciseTimeLabel({ startedAt, endedAt, now }: ExerciseTimeLabelProps) {
+  const ms = durationMs(startedAt, endedAt, now);
+  if (!startedAt || ms === null) return null;
+  return (
+    <p className={["flex items-center gap-1.5 text-xs font-medium tabular-nums", endedAt ? "text-muted-foreground" : "text-primary"].join(" ")}>
+      <Timer className="w-4 h-4 shrink-0" />
+      <span>
+        <span data-testid="edit-exercise-time">{endedAt ? formatDuration(ms) : formatElapsed(ms)}</span>
+        {endedAt ? ` · ${fmtClock(startedAt)} – ${fmtClock(endedAt)}` : ` · Started ${fmtClock(startedAt)}`}
+      </span>
+    </p>
+  );
+}
+
 // ── Forgotten exercise timers ────────────────────────────────────────────────
 
 // No single exercise takes this long — a timer still running past it is a forgotten "Mark done"
