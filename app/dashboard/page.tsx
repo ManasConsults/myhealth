@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import { fetchFoodLog, fetchWorkoutLog } from "@/lib/actions";
 import { useDailyTotals, useRemainingMacros } from "@/hooks/useCalculations";
 import { FoodEntry, GOAL_LABELS, WorkoutLogEntry } from "@/lib/types";
-import { formatDuration, formatElapsed, toLocalISODate } from "@/lib/utils";
+import { formatDuration, formatElapsed, formatSet, toLocalISODate } from "@/lib/utils";
 import { dayTiming, useNow } from "@/components/workout/WorkoutTimer";
 import { Apple, Dumbbell, Flame, Target, Timer } from "lucide-react";
 
@@ -207,7 +207,7 @@ export default function DashboardPage() {
                       </span>
                       {entry.sets.length > 0 && (
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          {entry.sets[entry.sets.length - 1].weight}kg × {entry.sets[entry.sets.length - 1].reps}
+                          {formatSet(entry.sets[entry.sets.length - 1])}
                         </p>
                       )}
                     </div>

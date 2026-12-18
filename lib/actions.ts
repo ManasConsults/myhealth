@@ -9,6 +9,8 @@ import type {
   ActivityLevel,
   BiologicalSex,
   ExerciseLibrary,
+  LoggedPrescription,
+  PlanExercise,
   ExerciseType,
   Feedback,
   FeedbackCategory,
@@ -36,7 +38,7 @@ import type {
 } from "./types";
 import type { ExportOptions, ExportResult, ExportSection } from "./types";
 import { EXPORT_MAX_DAYS, EXPORT_SECTIONS, GOAL_LABELS, MEAL_LABELS } from "./types";
-import { formatDuration } from "./utils";
+import { formatDuration, formatPrescription, formatSet, formatTarget } from "./utils";
 import type {
   Prisma,
   User as DbUser,
@@ -139,6 +141,7 @@ function toWorkoutPlan(p: DbWorkoutPlan): WorkoutPlan {
     userId: p.userId,
     name: p.name,
     days: p.days as unknown as WorkoutDay[],
+    notes: p.notes ?? undefined,
     createdAt: p.createdAt.toISOString(),
   };
 }
@@ -151,6 +154,7 @@ function toWorkoutLogEntry(e: DbWorkoutLogEntry): WorkoutLogEntry {
     exerciseId: e.exerciseId,
     exerciseName: e.exerciseName,
     sets: e.sets as unknown as WorkoutSet[],
+    prescription: (e.prescription as unknown as LoggedPrescription | null) ?? undefined,
     completed: e.completed,
     startedAt: e.startedAt?.toISOString(),
     endedAt: e.endedAt?.toISOString(),
@@ -347,22 +351,24 @@ export async function removeNutritionPlan(id: string): Promise<void> {
 
 export async function createWorkoutPlan(
   name: string,
-  days: WorkoutDay[]
+  days: WorkoutDay[],
+  notes: string
 ): Promise<WorkoutPlan> {
   const userId = await requireAuth();
-  const created = await prisma.workoutPlan.create({ data: { userId, name, days: days as unknown as Prisma.InputJsonValue } });
+  const created = await prisma.workoutPlan.create({ data: { userId, name, notes: notes.trim() || null, days: days as unknown as Prisma.InputJsonValue } });
   return toWorkoutPlan(created);
 }
 
 export async function editWorkoutPlan(
   id: string,
   name: string,
-  days: WorkoutDay[]
+  days: WorkoutDay[],
+  notes: string
 ): Promise<WorkoutPlan> {
   const userId = await requireAuth();
   const existing = await prisma.workoutPlan.findFirst({ where: { id, userId } });
   if (!existing) throw new Error("Forbidden");
-  const updated = await prisma.workoutPlan.update({ where: { id }, data: { name, days: days as unknown as Prisma.InputJsonValue } });
+  const updated = await prisma.workoutPlan.update({ where: { id }, data: { name, notes: notes.trim() || null, days: days as unknown as Prisma.InputJsonValue } });
   return toWorkoutPlan(updated);
 }
 
@@ -458,7 +464,7 @@ export async function updateWorkoutExerciseTimes(
 }
 
 export async function logWorkoutsBatch(
-  entries: Array<{ exerciseName: string; sets: WorkoutSet[]; date: string }>
+  entries: Array<{ exerciseName: string; sets: WorkoutSet[]; date: string; prescription?: LoggedPrescription }>
 ): Promise<void> {
   const userId = await requireAuth();
   const uniqueNames = [...new Set(entries.map((e) => e.exerciseName))];
@@ -471,14 +477,18 @@ export async function logWorkoutsBatch(
     select: { id: true, name: true },
   });
   const libIdByName = Object.fromEntries(libRows.map((r) => [r.name, r.id]));
+  // The log is ordered by createdAt; a shared timestamp would lose the plan's exercise order
+  const loggedAt = Date.now();
   await prisma.workoutLogEntry.createMany({
-    data: entries.map(({ exerciseName, sets, date }) => ({
+    data: entries.map(({ exerciseName, sets, date, prescription }, i) => ({
       userId,
       date,
       exerciseId: `e_${exerciseName.toLowerCase().replace(/\s+/g, "_")}`,
       exerciseName,
       exerciseLibraryId: libIdByName[exerciseName],
       sets: sets as unknown as Prisma.InputJsonValue,
+      prescription: prescription as unknown as Prisma.InputJsonValue | undefined,
+      createdAt: new Date(loggedAt + i),
     })),
   });
 }
@@ -860,6 +870,7 @@ function formatLitres(ml: number): string {
 
 function formatSets(sets: WorkoutSet[]): string {
   if (!sets.length) return "no sets";
+  if (sets.some((s) => s.seconds !== undefined)) return sets.map(formatSet).join(", ");
   const [first] = sets;
   if (sets.every((s) => s.reps === first.reps && s.weight === first.weight)) {
     return `${sets.length}×${first.reps} @ ${first.weight} kg`;
@@ -887,7 +898,9 @@ function formatWorkoutDay(entries: WorkoutLogEntry[]): string[] {
     totalMs += ms;
     const done = group.every((e) => e.completed) ? " · done" : "";
     const time = ms > 0 ? ` · ${formatDuration(ms)}` : "";
-    lines.push(`- ${name}: ${formatSets(group.flatMap((e) => e.sets))}${done}${time}`);
+    const planned = group.find((e) => e.prescription?.exercise)?.prescription?.exercise;
+    const target = planned ? ` · target ${planned.sets} × ${formatTarget(planned.target)}` : "";
+    lines.push(`- ${name}: ${formatSets(group.flatMap((e) => e.sets))}${target}${done}${time}`);
   }
   return [`**Workout${totalMs > 0 ? ` (${formatDuration(totalMs)})` : ""}**`, ...lines];
 }
@@ -912,14 +925,33 @@ function formatProfile(profile: UserProfile): string[] {
   return lines;
 }
 
+// Free text goes into Markdown list items, where a line break would end the item
+const oneLine = (text: string) => text.trim().replace(/\s*\n\s*/g, " ");
+
+function formatPlanExercise(ex: PlanExercise, day: WorkoutDay): string[] {
+  const details = [
+    ...(ex.prescription ? [formatPrescription(ex.prescription)] : []),
+    ...(ex.alternatives ?? []).map((a) => `or ${a.name}${a.target ? ` (${formatTarget(a.target)})` : ""}`),
+  ];
+  const partners = ex.supersetGroup ? day.exercises.filter((o) => o !== ex && o.supersetGroup === ex.supersetGroup) : [];
+  if (partners.length) details.push(`superset with ${partners.map((o) => o.name).join(", ")}`);
+  const lines = [`- ${ex.name}${details.length ? `: ${details.join("; ")}` : ""}`];
+  if (ex.prescription?.notes) lines.push(`  - ${oneLine(ex.prescription.notes)}`);
+  ex.prescription?.setNotes?.forEach((note, i) => { if (note) lines.push(`  - Set ${i + 1}: ${oneLine(note)}`); });
+  return lines;
+}
+
 function formatPlans(workoutPlans: WorkoutPlan[], nutritionPlans: NutritionPlan[]): string[] {
   const lines: string[] = [];
   for (const plan of workoutPlans) {
     lines.push(`### Workout plan: ${plan.name}`);
-    for (const day of plan.days) {
-      lines.push(`- ${day.day}${day.label ? ` (${day.label})` : ""}: ${day.exercises.join(", ") || "rest"}`);
-    }
+    if (plan.notes) lines.push(plan.notes);
     lines.push("");
+    for (const day of plan.days) {
+      lines.push(`**${day.day}${day.label ? ` (${day.label})` : ""}**`);
+      if (day.notes) lines.push(day.notes);
+      lines.push("", ...day.exercises.flatMap((ex) => formatPlanExercise(ex, day)), "");
+    }
   }
   for (const plan of nutritionPlans) {
     lines.push(`### Nutrition plan: ${plan.name}`);

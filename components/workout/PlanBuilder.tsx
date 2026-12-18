@@ -6,24 +6,69 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { PlanExerciseEditor } from "@/components/workout/PlanExerciseEditor";
 import { Separator } from "@/components/ui/separator";
 import { createWorkoutPlan, editWorkoutPlan, removeWorkoutPlan, upsertExerciseInLibrary } from "@/lib/actions";
 import {
   ExerciseLibrary,
+  ExercisePrescription,
+  ExerciseTarget,
   ExerciseType,
   EXERCISE_TYPE_LABELS,
   EXERCISE_TYPE_OPTIONS,
+  PlanExercise,
   WorkoutDay,
   WorkoutPlan,
 } from "@/lib/types";
-import { Check, ChevronDown, ChevronUp, Dumbbell, Moon, Pencil, Plus, Trash2, X, Zap } from "lucide-react";
+import { formatPrescription, formatTarget } from "@/lib/utils";
+import { Check, ChevronDown, ChevronUp, Dumbbell, Moon, Pencil, Plus, Trash2, Zap } from "lucide-react";
 
 const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DAY_SHORT: Record<string, string> = {
   Monday: "Mon", Tuesday: "Tue", Wednesday: "Wed", Thursday: "Thu",
   Friday: "Fri", Saturday: "Sat", Sunday: "Sun",
 };
+
+// For each exercise, whether it is done back to back with the one after it
+function supersetLinks(exercises: PlanExercise[]): boolean[] {
+  return exercises.map((e, i) => e.supersetGroup !== undefined && e.supersetGroup === exercises[i + 1]?.supersetGroup);
+}
+
+// Renumbers groups from the links, so moving or removing an exercise can't leave half a superset behind
+function regroup(exercises: PlanExercise[], links = supersetLinks(exercises)): PlanExercise[] {
+  let group = 0;
+  return exercises.map((e, i) => {
+    if (!links[i - 1]) group++;
+    return { ...e, supersetGroup: links[i] || links[i - 1] ? String(group) : undefined };
+  });
+}
+
+// Fields can be cleared or crossed over while typing; a saved range always runs low to high from at least 1
+function cleanTarget(target: ExerciseTarget): ExerciseTarget {
+  const min = Math.max(1, target.min);
+  return { ...target, min, max: Math.max(min, target.max) };
+}
+
+function cleanPrescription(p: ExercisePrescription): ExercisePrescription {
+  const sets = Math.max(1, p.sets);
+  const setNotes = p.setNotes?.slice(0, sets).map((n) => n.trim());
+  return {
+    sets,
+    target: cleanTarget(p.target),
+    restSeconds: p.restSeconds && { min: p.restSeconds.min, max: Math.max(p.restSeconds.min, p.restSeconds.max) },
+    notes: p.notes?.trim() || undefined,
+    setNotes: setNotes?.some(Boolean) ? setNotes : undefined,
+  };
+}
+
+function cleanExercise(e: PlanExercise): PlanExercise {
+  return {
+    ...e,
+    prescription: e.prescription && cleanPrescription(e.prescription),
+    alternatives: e.alternatives?.length ? e.alternatives.map((a) => ({ ...a, target: a.target && cleanTarget(a.target) })) : undefined,
+  };
+}
 
 interface Props {
   plans: WorkoutPlan[];
@@ -36,8 +81,11 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [planName, setPlanName] = useState("");
-  const [schedule, setSchedule] = useState<Record<string, string[]>>({});
+  const [planNotes, setPlanNotes] = useState("");
+  const [schedule, setSchedule] = useState<Record<string, PlanExercise[]>>({});
   const [labels, setLabels] = useState<Record<string, string>>({});
+  const [dayNotes, setDayNotes] = useState<Record<string, string>>({});
+  const [editingExercise, setEditingExercise] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState("Monday");
   const [activeCategory, setActiveCategory] = useState<ExerciseType | null>(null);
   const [customInput, setCustomInput] = useState("");
@@ -46,8 +94,11 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
 
   function resetSheetState() {
     setPlanName("");
+    setPlanNotes("");
     setSchedule({});
     setLabels({});
+    setDayNotes({});
+    setEditingExercise(null);
     setSelectedDay("Monday");
     setActiveCategory(null);
     setCustomInput("");
@@ -61,13 +112,18 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
   }
 
   function openEditSheet(plan: WorkoutPlan) {
-    const sch: Record<string, string[]> = {};
+    const sch: Record<string, PlanExercise[]> = {};
     const lbl: Record<string, string> = {};
+    const notes: Record<string, string> = {};
     for (const day of plan.days) {
       sch[day.day] = [...day.exercises];
       if (day.label) lbl[day.day] = day.label;
+      if (day.notes) notes[day.day] = day.notes;
     }
     setPlanName(plan.name);
+    setPlanNotes(plan.notes ?? "");
+    setDayNotes(notes);
+    setEditingExercise(null);
     setSchedule(sch);
     setLabels(lbl);
     setSelectedDay(plan.days[0]?.day ?? "Monday");
@@ -92,22 +148,36 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
 
   function toggleExercise(exercise: string) {
     const current = schedule[selectedDay] ?? [];
-    const next = current.includes(exercise)
-      ? current.filter((e) => e !== exercise)
-      : [...current, exercise];
-    setSchedule((prev) => ({ ...prev, [selectedDay]: next }));
+    updateDay(current.some((e) => e.name === exercise)
+      ? current.filter((e) => e.name !== exercise)
+      : [...current, { name: exercise }]);
   }
 
-  function removeExercise(day: string, exercise: string) {
-    setSchedule((prev) => ({ ...prev, [day]: (prev[day] ?? []).filter((e) => e !== exercise) }));
+  function updateDay(exercises: PlanExercise[]) {
+    setSchedule((prev) => ({ ...prev, [selectedDay]: regroup(exercises) }));
+  }
+
+  function removeExercise(exercise: string) {
+    updateDay(dayExercises.filter((e) => e.name !== exercise));
+  }
+
+  function moveExercise(index: number, delta: -1 | 1) {
+    const next = [...dayExercises];
+    [next[index], next[index + delta]] = [next[index + delta], next[index]];
+    updateDay(next);
+  }
+
+  function toggleSuperset(index: number) {
+    const links = supersetLinks(dayExercises).map((linked, i) => (i === index ? !linked : linked));
+    setSchedule((prev) => ({ ...prev, [selectedDay]: regroup(dayExercises, links) }));
   }
 
   function addCustomExercise() {
     const val = customInput.trim();
     if (!val) return;
     const current = schedule[selectedDay] ?? [];
-    if (!current.includes(val)) {
-      setSchedule((prev) => ({ ...prev, [selectedDay]: [...(prev[selectedDay] ?? []), val] }));
+    if (!current.some((e) => e.name === val)) {
+      setSchedule((prev) => ({ ...prev, [selectedDay]: [...(prev[selectedDay] ?? []), { name: val }] }));
     }
     setCustomInput("");
     void upsertExerciseInLibrary(val, customType ?? undefined);
@@ -120,13 +190,14 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
       .filter((d) => d in schedule && (schedule[d]?.length ?? 0) > 0)
       .map((d) => {
         const label = labels[d]?.trim();
-        return { day: d, exercises: schedule[d]!, ...(label ? { label } : {}) };
+        const notes = dayNotes[d]?.trim();
+        return { day: d, exercises: schedule[d]!.map(cleanExercise), ...(label ? { label } : {}), ...(notes ? { notes } : {}) };
       });
     startTransition(async () => {
       if (editingPlanId) {
-        await editWorkoutPlan(editingPlanId, planName, days);
+        await editWorkoutPlan(editingPlanId, planName, days, planNotes);
       } else {
-        await createWorkoutPlan(planName, days);
+        await createWorkoutPlan(planName, days, planNotes);
       }
       setOpen(false);
       onUpdate();
@@ -176,12 +247,23 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
 
               {/* Plan name */}
               <div className="space-y-1.5">
-                <Label>Plan Name</Label>
+                <Label htmlFor="plan-name">Plan Name</Label>
                 <Input
+                  id="plan-name"
                   value={planName}
                   onChange={(e) => setPlanName(e.target.value)}
                   placeholder="e.g. PPL Split, 5-Day Hypertrophy"
                   required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="plan-notes">Plan guidance <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                <Textarea
+                  id="plan-notes"
+                  value={planNotes}
+                  onChange={(e) => setPlanNotes(e.target.value)}
+                  placeholder="e.g. How to progress, warm-up, when to deload"
                 />
               </div>
 
@@ -202,7 +284,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                       <button
                         key={day}
                         type="button"
-                        onClick={() => setSelectedDay(day)}
+                        onClick={() => { setSelectedDay(day); setEditingExercise(null); }}
                         className={[
                           "flex flex-col items-center gap-0.5 py-2.5 rounded-xl text-xs font-semibold transition-all",
                           selected
@@ -272,23 +354,33 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                       />
                     </div>
 
+                    <div className="space-y-1.5">
+                      <Label htmlFor="day-notes" className="text-xs text-muted-foreground">Day notes <span className="font-normal">(optional)</span></Label>
+                      <Textarea
+                        id="day-notes"
+                        value={dayNotes[selectedDay] ?? ""}
+                        onChange={(e) => setDayNotes((prev) => ({ ...prev, [selectedDay]: e.target.value }))}
+                        placeholder="e.g. 2–3 ramp-up sets on the first lift"
+                      />
+                    </div>
+
                     {/* Selected exercises */}
                     {dayExercises.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {dayExercises.map((ex) => (
-                          <span
-                            key={ex}
-                            className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-primary text-primary-foreground text-xs font-medium"
-                          >
-                            {ex}
-                            <button
-                              type="button"
-                              onClick={() => removeExercise(selectedDay, ex)}
-                              className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-primary-foreground/20 transition-colors"
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          </span>
+                      <div className="space-y-2">
+                        {dayExercises.map((ex, i) => (
+                          <PlanExerciseEditor
+                            key={ex.name}
+                            exercise={ex}
+                            expanded={editingExercise === ex.name}
+                            isFirst={i === 0}
+                            isLast={i === dayExercises.length - 1}
+                            supersetWithNext={supersetLinks(dayExercises)[i]}
+                            onToggleExpanded={() => setEditingExercise(editingExercise === ex.name ? null : ex.name)}
+                            onToggleSuperset={() => toggleSuperset(i)}
+                            onChange={(next) => updateDay(dayExercises.map((e, j) => (j === i ? next : e)))}
+                            onMove={(delta) => moveExercise(i, delta)}
+                            onRemove={() => removeExercise(ex.name)}
+                          />
                         ))}
                       </div>
                     ) : (
@@ -338,7 +430,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                       {shownExercises.length > 0 ? (
                         <div className="flex flex-wrap gap-1.5">
                           {shownExercises.map((ex) => {
-                            const picked = dayExercises.includes(ex.name);
+                            const picked = dayExercises.some((e) => e.name === ex.name);
                             return (
                               <button
                                 key={ex.id}
@@ -475,6 +567,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-11 md:size-8"
+                        aria-label={`${isExpanded ? "Hide" : "Show"} ${plan.name}`}
                         onClick={() => setExpandedPlan(isExpanded ? null : plan.id)}
                       >
                         {isExpanded
@@ -485,6 +578,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-11 md:size-8"
+                        aria-label={`Edit ${plan.name}`}
                         onClick={() => openEditSheet(plan)}
                         disabled={isPending}
                       >
@@ -494,6 +588,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-11 md:size-8"
+                        aria-label={`Delete ${plan.name}`}
                         onClick={() => handleDelete(plan.id)}
                         disabled={isPending}
                       >
@@ -530,7 +625,8 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                 {isExpanded && (
                   <CardContent className="pb-4 pt-0">
                     <Separator className="mb-3" />
-                    <div className="space-y-4">
+                    <div className="space-y-4" data-testid="plan-details">
+                      {plan.notes && <p className="text-xs text-muted-foreground whitespace-pre-line wrap-break-word">{plan.notes}</p>}
                       {plan.days.map((day, i) => (
                         <div key={i} className="space-y-1.5">
                           <div className="flex items-center gap-2">
@@ -540,13 +636,21 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                               <span className="text-xs text-muted-foreground">— {day.label}</span>
                             )}
                           </div>
-                          <div className="flex flex-wrap gap-1 pl-3.5">
+                          {day.notes && <p className="pl-3.5 text-xs text-muted-foreground whitespace-pre-line">{day.notes}</p>}
+                          <ul className="pl-3.5 space-y-2">
                             {day.exercises.map((ex, j) => (
-                              <Badge key={j} variant="outline" className="text-xs font-normal">
-                                {ex}
-                              </Badge>
+                              <li key={ex.name} className="text-xs space-y-0.5 wrap-break-word">
+                                <p className="text-sm font-medium">{ex.name}</p>
+                                {ex.prescription && <p className="text-muted-foreground">{formatPrescription(ex.prescription)}</p>}
+                                {ex.alternatives?.map((a) => (
+                                  <p key={a.name} className="text-muted-foreground">or {a.name}{a.target && ` (${formatTarget(a.target)})`}</p>
+                                ))}
+                                {supersetLinks(day.exercises)[j] && <p className="text-primary">Superset with {day.exercises[j + 1].name}</p>}
+                                {ex.prescription?.notes && <p className="whitespace-pre-line">{ex.prescription.notes}</p>}
+                                {ex.prescription?.setNotes?.map((note, k) => note && <p key={k}>Set {k + 1}: {note}</p>)}
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         </div>
                       ))}
                     </div>

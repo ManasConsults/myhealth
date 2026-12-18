@@ -133,9 +133,9 @@ async function main() {
       userId: member.id,
       name: "PPL Split",
       days: [
-        { day: "Monday", exercises: ["Bench Press", "Overhead Press", "Tricep Pushdown"] },
-        { day: "Wednesday", exercises: ["Deadlift", "Barbell Row", "Bicep Curl"] },
-        { day: "Friday", exercises: ["Squat", "Leg Press", "Calf Raise"] },
+        { day: "Monday", exercises: [{ name: "Bench Press" }, { name: "Overhead Press" }, { name: "Tricep Pushdown" }] },
+        { day: "Wednesday", exercises: [{ name: "Deadlift" }, { name: "Barbell Row" }, { name: "Bicep Curl" }] },
+        { day: "Friday", exercises: [{ name: "Squat" }, { name: "Leg Press" }, { name: "Calf Raise" }] },
       ],
     },
   });

@@ -152,6 +152,7 @@ model WorkoutPlan {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
   days      Json     // WorkoutDay[]
+  notes     String?
   createdAt DateTime @default(now())
 
   @@index([userId])
@@ -180,6 +181,7 @@ model WorkoutLogEntry {
   exerciseLibraryId String?
   exerciseLibrary   ExerciseLibrary? @relation(fields: [exerciseLibraryId], references: [id], onDelete: SetNull)
   sets              Json             // WorkoutSet[]
+  prescription      Json?            // LoggedPrescription
   completed         Boolean          @default(false)
   startedAt         DateTime?
   endedAt           DateTime?

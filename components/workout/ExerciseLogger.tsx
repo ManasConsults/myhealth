@@ -10,9 +10,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { clearWorkoutLogForDate, logWorkout, logWorkoutsBatch, removeWorkoutLogEntry, setWorkoutExerciseCompleted, updateWorkoutLogEntry } from "@/lib/actions";
-import { ExerciseLibrary, WorkoutLogEntry, WorkoutPlan, WorkoutSet } from "@/lib/types";
+import { ExerciseLibrary, ExercisePrescription, PlanExercise, WorkoutLogEntry, WorkoutPlan, WorkoutSet } from "@/lib/types";
+import { ExerciseGuide, PlanGuidance } from "@/components/workout/ExerciseGuide";
 import { ExerciseTimeLabel, ExerciseTimer, ForgottenWorkoutBanner, GymTimeBar, dayTiming, useNow } from "@/components/workout/WorkoutTimer";
-import { toLocalISODate } from "@/lib/utils";
+import { formatPrescription, formatSet, toLocalISODate } from "@/lib/utils";
 import { BookOpen, CalendarDays, Check, CheckCircle2, ChevronLeft, Circle, ChevronRight, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
 import { ExerciseType, EXERCISE_TYPE_LABELS, EXERCISE_TYPE_OPTIONS } from "@/lib/types";
 
@@ -31,12 +32,31 @@ function setsKey(day: string, exercise: string) {
   return `${day}::${exercise}`;
 }
 
-function defaultSets(): WorkoutSet[] {
-  return [
-    { setNumber: 1, reps: 10, weight: 60 },
-    { setNumber: 2, reps: 10, weight: 60 },
-    { setNumber: 3, reps: 10, weight: 60 },
-  ];
+// The planned number of sets, starting from what was lifted last time
+function plannedSets(prescription?: ExercisePrescription, last?: WorkoutSet[]): WorkoutSet[] {
+  const target = prescription?.target;
+  return Array.from({ length: prescription?.sets ?? last?.length ?? 3 }, (_, i) => {
+    const prev = last?.[i] ?? last?.at(-1);
+    const base = { setNumber: i + 1, weight: prev?.weight ?? 0 };
+    return target?.unit === "seconds"
+      ? { ...base, reps: 0, seconds: prev?.seconds ?? target.min }
+      : { ...base, reps: prev?.reps || (target?.min ?? 10) };
+  });
+}
+
+// The exercise actually being done: the planned one, or the alternative picked in its place
+function resolveExercise(ex: PlanExercise, choice?: string): { name: string; prescription?: ExercisePrescription } {
+  const alternative = ex.alternatives?.find((a) => a.name === choice);
+  if (!alternative) return { name: ex.name, prescription: ex.prescription };
+  return {
+    name: alternative.name,
+    prescription: alternative.target ? { sets: 3, ...ex.prescription, target: alternative.target } : ex.prescription,
+  };
+}
+
+function withAddedSet(sets: WorkoutSet[]): WorkoutSet[] {
+  const last = sets.at(-1) ?? { reps: 10, weight: 60 };
+  return [...sets, { ...last, setNumber: sets.length + 1 }];
 }
 
 function fmtDate(iso: string) {
@@ -87,6 +107,8 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
   // When today is a rest day, user can pick a plan day to borrow exercises from — still logged for today
   const [borrowDay, setBorrowDay] = useState<string | null>(null);
   const [setsMap, setSetsMap] = useState<SetsMap>({});
+  // Alternatives picked in place of planned exercises, by the same keys as setsMap
+  const [choices, setChoices] = useState<Record<string, string>>({});
 
   // Copy-from-day sheet
   const [copyOpen, setCopyOpen] = useState(false);
@@ -201,7 +223,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
   }
 
   function addEditSet() {
-    setEditSets((p) => [...p, { setNumber: p.length + 1, reps: 10, weight: 60 }]);
+    setEditSets(withAddedSet);
   }
 
   function removeEditSet(idx: number) {
@@ -222,7 +244,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     if (!planDay) return {};
     const map: SetsMap = {};
     for (const ex of planDay.exercises) {
-      map[setsKey(borrow, ex)] = defaultSets();
+      map[setsKey(borrow, ex.name)] = plannedSets(ex.prescription, lastSessionByExercise[ex.name]?.sets);
     }
     return map;
   }
@@ -240,6 +262,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     setSelectedPlanId(first.id);
     setBorrowDay(borrow);
     setSetsMap(buildSetsMap(first.id, borrow));
+    setChoices({});
     setPlanOpen(true);
   }
 
@@ -248,19 +271,25 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     setSelectedPlanId(planId);
     setBorrowDay(borrow);
     setSetsMap(buildSetsMap(planId, borrow));
+    setChoices({});
   }
 
   function handleBorrowDaySelect(day: string) {
     setBorrowDay(day);
     setSetsMap(buildSetsMap(selectedPlanId, day));
+    setChoices({});
+  }
+
+  function chooseExercise(day: string, ex: PlanExercise, choice: string) {
+    const key = setsKey(day, ex.name);
+    const { name, prescription } = resolveExercise(ex, choice);
+    setChoices((p) => ({ ...p, [key]: choice }));
+    setSetsMap((p) => ({ ...p, [key]: plannedSets(prescription, lastSessionByExercise[name]?.sets) }));
   }
 
   function addExSet(day: string, ex: string) {
     const key = setsKey(day, ex);
-    setSetsMap((p) => {
-      const cur = p[key] ?? [];
-      return { ...p, [key]: [...cur, { setNumber: cur.length + 1, reps: 10, weight: 60 }] };
-    });
+    setSetsMap((p) => ({ ...p, [key]: withAddedSet(p[key] ?? []) }));
   }
 
   function removeExSet(day: string, ex: string, idx: number) {
@@ -286,11 +315,24 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     const sourceDay = borrowDay ?? selectedDayName;
     const planDay = plan.days.find((d) => d.day === sourceDay);
     if (!planDay) return;
-    const entries: Array<{ exerciseName: string; sets: WorkoutSet[]; date: string }> = [];
-    for (const ex of planDay.exercises) {
-      const exSets = setsMap[setsKey(sourceDay, ex)];
-      if (exSets?.length) entries.push({ exerciseName: ex, sets: exSets, date: selectedDate });
-    }
+    const resolved = planDay.exercises.map((ex) => {
+      const key = setsKey(sourceDay, ex.name);
+      return { ...resolveExercise(ex, choices[key]), sets: setsMap[key] ?? [], supersetGroup: ex.supersetGroup };
+    });
+    const entries = resolved.filter((ex) => ex.sets.length > 0).map((ex) => ({
+      exerciseName: ex.name,
+      sets: ex.sets,
+      date: selectedDate,
+      prescription: {
+        planName: plan.name,
+        planNotes: plan.notes,
+        dayNotes: planDay.notes,
+        supersetWith: ex.supersetGroup
+          ? resolved.filter((other) => other !== ex && other.supersetGroup === ex.supersetGroup).map((other) => other.name)
+          : undefined,
+        exercise: ex.prescription,
+      },
+    }));
     startTransition(async () => {
       await logWorkoutsBatch(entries);
       setPlanOpen(false);
@@ -324,9 +366,16 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
   function handleCopy(e: React.BaseSyntheticEvent) {
     e.preventDefault();
-    const entries = copySourceEntries
-      .filter((entry) => copySelectedIds.has(entry.id))
-      .map((entry) => ({ exerciseName: entry.exerciseName, sets: entry.sets.map((s) => ({ ...s })), date: selectedDate }));
+    const copied = copySourceEntries.filter((entry) => copySelectedIds.has(entry.id));
+    const entries = copied.map(({ exerciseName: name, sets: copiedSets, prescription }) => ({
+      exerciseName: name,
+      sets: copiedSets,
+      date: selectedDate,
+      prescription: prescription && {
+        ...prescription,
+        supersetWith: prescription.supersetWith?.filter((other) => copied.some((c) => c.exerciseName === other)),
+      },
+    }));
     if (!entries.length) return;
     startTransition(async () => {
       await logWorkoutsBatch(entries);
@@ -368,7 +417,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
     .map(([name, entries]) => {
       // Times are written to every entry of the exercise at once; entries logged afterwards have none yet
       const timed = entries.find((e) => e.startedAt || e.endedAt);
-      return { name, entries, completed: entries.every((e) => e.completed), startedAt: timed?.startedAt, endedAt: timed?.endedAt };
+      return { name, entries, completed: entries.every((e) => e.completed), startedAt: timed?.startedAt, endedAt: timed?.endedAt, prescription: entries.find((e) => e.prescription)?.prescription };
     })
     .sort((a, b) => Number(a.completed) - Number(b.completed));
 
@@ -389,6 +438,14 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
       }
       return acc;
     }, {});
+
+  function guideProps(name: string) {
+    const last = lastSessionByExercise[name];
+    return {
+      howTo: exerciseLibrary.find((ex) => ex.name === name)?.instructions,
+      last: last && { label: fmtDate(last.date), sets: last.sets },
+    };
+  }
 
   const copySourceDates = [...datesWithEntries].filter((d) => d !== selectedDate).sort().reverse();
   const copySourceEntries = copySourceDate ? log.filter((e) => e.date === copySourceDate) : [];
@@ -477,6 +534,8 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
         <GymTimeBar timing={timing} />
 
+        <PlanGuidance entries={filteredLog} />
+
         {/* ── Ad-hoc dialog ──────────────────────────────────── */}
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setExerciseName(""); setExerciseType(null); setShowSuggestions(false); } }}>
           <DialogContent>
@@ -564,25 +623,32 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
 
         {/* ── Edit dialog ────────────────────────────────────── */}
         <Dialog open={!!editEntry} onOpenChange={(o) => { if (!o) setEditEntry(null); }}>
-          <DialogContent>
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit — {editEntry?.exerciseName}</DialogTitle>
               <ExerciseTimeLabel startedAt={editGroup?.startedAt} endedAt={editGroup?.endedAt} now={now} />
             </DialogHeader>
+            {editEntry && <ExerciseGuide prescription={editEntry.prescription} {...guideProps(editEntry.exerciseName)} showSetNotes={false} />}
             <form onSubmit={handleEditSave} className="space-y-4 mt-2">
               <div className="space-y-2">
                 <Label>Sets</Label>
                 {editSets.map((set, idx) => (
-                  <div key={idx} className="flex items-center gap-2">
+                  <div key={idx} className="space-y-1">
+                  <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground w-5 text-right shrink-0">{set.setNumber}</span>
-                    <Input type="number" min={1} value={set.reps} onChange={(e) => updateEditSet(idx, "reps", parseInt(e.target.value) || 0)} className="w-20" placeholder="Reps" />
-                    <Input type="number" min={0} step="any" value={set.weight} onChange={(e) => updateEditSet(idx, "weight", parseFloat(e.target.value) || 0)} className="w-20" placeholder="kg" />
+                    <AmountInput set={set} onUpdate={(field, val) => updateEditSet(idx, field, val)} className="w-20" />
+                    {set.seconds !== undefined && <span className="text-xs text-muted-foreground shrink-0">s</span>}
+                    <Input type="number" min={0} step="any" value={set.weight} onChange={(e) => updateEditSet(idx, "weight", parseFloat(e.target.value) || 0)} className="w-20" placeholder="kg" aria-label={`Set ${set.setNumber} kg`} />
                     <span className="text-xs text-muted-foreground shrink-0">kg</span>
                     {editSets.length > 1 && (
                       <Button type="button" variant="ghost" size="icon" className="size-11 md:size-7" onClick={() => removeEditSet(idx)}>
                         <Trash2 className="w-3.5 h-3.5 text-destructive" />
                       </Button>
                     )}
+                  </div>
+                  {editEntry?.prescription?.exercise?.setNotes?.[idx] && (
+                    <p className="pl-7 text-xs text-muted-foreground wrap-break-word">{editEntry.prescription.exercise.setNotes[idx]}</p>
+                  )}
                   </div>
                 ))}
                 <Button type="button" variant="outline" size="sm" className="gap-1.5 mt-1" onClick={addEditSet}>
@@ -677,16 +743,23 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                           {borrowDay !== selectedDayName && ` · logged for ${selectedLabel.toLowerCase()}`}
                         </p>
                       </div>
-                      {activeTodaySource.exercises.map((ex) => (
-                        <ExerciseSetEditor
-                          key={ex}
-                          exerciseName={ex}
-                          sets={setsMap[setsKey(borrowDay, ex)] ?? []}
-                          onAdd={() => addExSet(borrowDay, ex)}
-                          onRemove={(i) => removeExSet(borrowDay, ex, i)}
-                          onUpdate={(i, f, v) => updateExSet(borrowDay, ex, i, f, v)}
-                        />
-                      ))}
+                      {activeTodaySource.exercises.map((ex) => {
+                        const key = setsKey(borrowDay, ex.name);
+                        const { name, prescription } = resolveExercise(ex, choices[key]);
+                        return (
+                          <ExerciseSetEditor
+                            key={ex.name}
+                            exerciseName={name}
+                            options={[ex.name, ...(ex.alternatives ?? []).map((a) => a.name)]}
+                            prescription={prescription}
+                            sets={setsMap[key] ?? []}
+                            onChoose={(choice) => chooseExercise(borrowDay, ex, choice)}
+                            onAdd={() => addExSet(borrowDay, ex.name)}
+                            onRemove={(i) => removeExSet(borrowDay, ex.name, i)}
+                            onUpdate={(i, f, v) => updateExSet(borrowDay, ex.name, i, f, v)}
+                          />
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground text-center py-4">
@@ -763,7 +836,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                         <span className="flex-1 min-w-0 space-y-1">
                           <span className="block text-sm font-medium">{entry.exerciseName}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {entry.sets.map((s) => `${s.reps} × ${s.weight} kg`).join(" · ")}
+                            {entry.sets.map(formatSet).join(" · ")}
                           </span>
                         </span>
                       </button>
@@ -804,10 +877,10 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
           </div>
         ) : (
           <div className="grid gap-3">
-            {groupedList.map(({ name, entries, completed, startedAt, endedAt }) => (
+            {groupedList.map(({ name, entries, completed, startedAt, endedAt, prescription }) => (
               <Card key={name} className={completed ? "opacity-60" : undefined}>
                 <CardHeader className="pb-2 pt-4 flex flex-row items-center justify-between gap-2">
-                  <CardTitle className={["text-sm min-w-0 truncate", completed ? "line-through text-muted-foreground" : ""].join(" ")}>{name}</CardTitle>
+                  <CardTitle className={["text-sm min-w-0 wrap-break-word", completed ? "line-through text-muted-foreground" : ""].join(" ")}>{name}</CardTitle>
                   <div className="flex items-center gap-1 shrink-0">
                   <ExerciseTimer
                     date={selectedDate}
@@ -835,12 +908,13 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                   </button>
                   </div>
                 </CardHeader>
-                <CardContent className="pb-4">
+                <CardContent className="pb-4 space-y-3">
+                  <ExerciseGuide prescription={prescription} {...guideProps(name)} />
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="text-xs w-10">Set</TableHead>
-                        <TableHead className="text-xs text-right">Reps</TableHead>
+                        <TableHead className="text-xs text-right">{entries.every((e) => e.sets.every((s) => s.seconds !== undefined)) ? "Time" : "Reps"}</TableHead>
                         <TableHead className="text-xs text-right">Weight</TableHead>
                         <TableHead className="w-16" />
                       </TableRow>
@@ -851,7 +925,7 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                           <TableRow key={`${entry.id}-${set.setNumber}`}>
                             <TableCell className="text-xs">{set.setNumber}</TableCell>
                             <TableCell className="text-right">
-                              <Badge variant="outline" className="text-xs">{set.reps}</Badge>
+                              <Badge variant="outline" className="text-xs">{set.seconds !== undefined ? `${set.seconds} s` : set.reps}</Badge>
                             </TableCell>
                             <TableCell className="text-right text-xs font-medium">{set.weight} kg</TableCell>
                             <TableCell>
@@ -879,19 +953,6 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
                       )}
                     </TableBody>
                   </Table>
-                  {(() => {
-                    const prev = lastSessionByExercise[name];
-                    if (!prev) return null;
-                    return (
-                      <div className="mt-3 pt-3 border-t flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                        <span className="text-xs text-muted-foreground">Last · {fmtDate(prev.date)}</span>
-                        <span className="text-xs text-muted-foreground">·</span>
-                        <span className="text-xs font-medium">{prev.sets.length} sets</span>
-                        <span className="text-xs text-muted-foreground">·</span>
-                        <span className="text-xs text-muted-foreground">{prev.sets.map((s) => `${s.weight} kg`).join(" / ")}</span>
-                      </div>
-                    );
-                  })()}
                 </CardContent>
               </Card>
             ))}
@@ -993,33 +1054,78 @@ export function ExerciseLogger({ log, plans, exerciseLibrary, onUpdate }: Props)
   );
 }
 
+// ── AmountInput ──────────────────────────────────────────────────────────────
+
+// Seconds for held exercises, reps for everything else
+interface AmountInputProps {
+  set: WorkoutSet;
+  onUpdate: (field: "reps" | "seconds", val: number) => void;
+  className: string;
+}
+
+function AmountInput({ set, onUpdate, className }: AmountInputProps) {
+  const field = set.seconds !== undefined ? "seconds" : "reps";
+  return (
+    <Input
+      type="number" min={1} value={set[field]}
+      onChange={(e) => onUpdate(field, parseInt(e.target.value) || 0)}
+      className={className}
+      placeholder={field === "reps" ? "Reps" : "Seconds"}
+      aria-label={`Set ${set.setNumber} ${field}`}
+    />
+  );
+}
+
 // ── ExerciseSetEditor ────────────────────────────────────────────────────────
 
 interface EditorProps {
   exerciseName: string;
+  options: string[]; // the planned exercise and its alternatives
+  prescription?: ExercisePrescription;
   sets: WorkoutSet[];
+  onChoose: (name: string) => void;
   onAdd: () => void;
   onRemove: (idx: number) => void;
   onUpdate: (idx: number, field: keyof WorkoutSet, val: number) => void;
 }
 
-function ExerciseSetEditor({ exerciseName, sets, onAdd, onRemove, onUpdate }: EditorProps) {
+function ExerciseSetEditor({ exerciseName, options, prescription, sets, onChoose, onAdd, onRemove, onUpdate }: EditorProps) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-3 space-y-2.5">
-      <p className="text-sm font-medium">{exerciseName}</p>
+    <div className="rounded-xl border bg-card px-4 py-3 space-y-2.5" data-testid="plan-log-exercise">
+      <div>
+        <p className="text-sm font-medium wrap-break-word">{exerciseName}</p>
+        {prescription && <p className="text-xs text-muted-foreground">{formatPrescription(prescription)}</p>}
+      </div>
+      {options.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={option === exerciseName}
+              onClick={() => onChoose(option)}
+              className={[
+                "min-h-11 md:min-h-8 px-3 rounded-full text-xs font-medium border transition-all",
+                option === exerciseName
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-transparent text-muted-foreground border-border hover:border-primary/30 hover:text-foreground",
+              ].join(" ")}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="space-y-1.5">
         {sets.map((set, i) => (
           <div key={i} className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground w-5 text-right shrink-0">{set.setNumber}</span>
-            <Input
-              type="number" min={1} value={set.reps}
-              onChange={(e) => onUpdate(i, "reps", parseInt(e.target.value) || 0)}
-              className="w-16 h-11 md:h-8 text-base md:text-sm text-center px-1"
-            />
-            <span className="text-xs text-muted-foreground shrink-0">reps</span>
+            <AmountInput set={set} onUpdate={(field, val) => onUpdate(i, field, val)} className="w-16 h-11 md:h-8 text-base md:text-sm text-center px-1" />
+            <span className="text-xs text-muted-foreground shrink-0">{set.seconds !== undefined ? "s" : "reps"}</span>
             <Input
               type="number" min={0} step="any" value={set.weight}
               onChange={(e) => onUpdate(i, "weight", parseFloat(e.target.value) || 0)}
+              aria-label={`Set ${set.setNumber} kg`}
               className="w-20 h-11 md:h-8 text-base md:text-sm text-center px-1"
             />
             <span className="text-xs text-muted-foreground shrink-0">kg</span>

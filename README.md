@@ -141,6 +141,7 @@ GitHub Actions, deploying to Vercel:
 
 Required repository secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL_PREVIEW`, `DATABASE_URL_PRODUCTION`, and `VERCEL_AUTOMATION_BYPASS_SECRET`.
 
+- **`DATABASE_URL_PREVIEW`** — a database used only for previews. Every pull request wipes and reseeds it, and the workflow passes it to the preview site, so the site and the tests share it. Never point it at production.
 - **`VERCEL_AUTOMATION_BYPASS_SECRET`** — generate it in Vercel → Project Settings → Deployment Protection → *Protection Bypass for Automation*. Preview deployments are behind Vercel's login; without this secret every e2e test lands on the Vercel login page and fails.
 - **e2e runner is pinned to `ubuntu-24.04`** because Playwright 1.60 can't install Chromium on `ubuntu-latest` (26.04). Unpin after upgrading to a Playwright release that supports it.
 

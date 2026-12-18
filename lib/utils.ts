@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
+import type { ExercisePrescription, ExerciseTarget, WorkoutSet } from "./types"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -28,4 +29,29 @@ export function formatElapsed(ms: number): string {
   const s = totalSec % 60
   const mmss = `${String(m).padStart(h ? 2 : 1, "0")}:${String(s).padStart(2, "0")}`
   return h ? `${h}:${mmss}` : mmss
+}
+
+// "80 kg × 8" / "12 reps" / "45 s" / "10 kg × 45 s"
+export function formatSet({ reps, weight, seconds }: WorkoutSet): string {
+  const held = seconds !== undefined
+  if (!weight) return held ? `${seconds} s` : `${reps} reps`
+  return `${weight} kg × ${held ? `${seconds} s` : reps}`
+}
+
+function formatRange(min: number, max: number): string {
+  return min === max ? String(min) : `${min}–${max}`
+}
+
+// "5–8 reps" / "8–12 reps each side" / "30–45 s"
+export function formatTarget({ unit, min, max, perSide }: ExerciseTarget): string {
+  return `${formatRange(min, max)} ${unit === "seconds" ? "s" : "reps"}${perSide ? " each side" : ""}`
+}
+
+// "3 × 5–8 reps · rest 2–3 min"
+export function formatPrescription({ sets, target, restSeconds }: ExercisePrescription): string {
+  const base = `${sets} × ${formatTarget(target)}`
+  if (!restSeconds) return base
+  const { min, max } = restSeconds
+  const wholeMinutes = min >= 120 && min % 60 === 0 && max % 60 === 0
+  return `${base} · rest ${wholeMinutes ? `${formatRange(min / 60, max / 60)} min` : `${formatRange(min, max)} s`}`
 }
