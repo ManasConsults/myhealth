@@ -130,6 +130,8 @@ test("a plan keeps targets, instructions, alternatives and supersets, and can be
   await sheet.getByPlaceholder("kg").fill("82.5");
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await expect(sheet).not.toBeVisible();
+  // The dialog closes before the log reloads, and the plan's starting weights come from that log
+  await expect(card(page, "E2E Test Routine Squat")).toBeVisible();
   await selectDay(page, 0);
 
   await page.getByRole("button", { name: "Log from Plan", exact: true }).first().click();
