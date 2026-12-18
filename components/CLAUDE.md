@@ -19,6 +19,10 @@
 
 Never hardcode colours. Use semantic tokens only: `background`, `foreground`, `muted`, `primary`, `card`, `border`, `destructive`, `accent`, etc. These respond to both light/dark mode and the active colour theme automatically.
 
+Also use `success` for gains and completed states, `chart-1`…`chart-5` for charts.
+
+Text must reach 4.5:1 contrast in all six themes, light and dark. Don't fade text with `opacity-*` or `/60` colours, and don't use chart colours for small text: colour the bar or icon instead. When changing a theme's primary colour in `globals.css`, update its swatch in `lib/color-themes.ts`.
+
 Six colour themes via `data-color` on `<html>`: `teal` (default), `blue`, `green`, `purple`, `rose`, `orange`.
 
 ## Patterns
@@ -29,6 +33,22 @@ Six colour themes via `data-color` on `<html>`: `teal` (default), `blue`, `green
 - **Layout**: page content `max-w-4xl mx-auto`, section gap `space-y-6`, grid gaps `gap-3` (stats) / `gap-4` (cards).
 - **Font**: Inter via `--font-sans`. Do not use Geist.
 - **Breakpoints**: default = single column + bottom nav; `sm` = 2-col grids; `md` = sidebar + multi-col.
+
+## Shared building blocks
+
+Use these instead of writing a new version:
+
+- **`DeleteButton`** — trash button with a confirm dialog, for anything that takes effort to recreate. Single food and water entries delete straight away on purpose.
+- **`LoadingSkeleton`** — shown until data has loaded. Never render an empty state ("nothing logged") before then.
+- **`DayNav`** — previous/next day bar for screens below `lg`, where the side calendar is hidden.
+- **`useTabParam`** (`hooks/`) — page tabs kept in `?tab=`; the first tab is the default. It replaces the address rather than adding history, so Back leaves the page. It uses `useSearchParams`, which needs the `Suspense` boundary in `app/dashboard/layout.tsx`.
+- **`workout/ReportCharts`** — `BarChart` (starts at zero, for totals) and `LineChart` (scaled to the data, for progress). Values are printed under up to 7 bars and shown on tap otherwise: phones can't hover, so never rely on `title`.
+
+## Accessibility
+
+- Link every field to a `Label` with `htmlFor`/`id`, or give it an `aria-label`. Icon-only buttons need an `aria-label` that names the item (`Delete Back squat`).
+- Toggles and chips use `aria-pressed`. Anything clickable is a `button` or `Link`, never a `div`.
+- One `h1` per page. Icons come from Lucide, not emoji.
 
 ## Responsive gotchas
 

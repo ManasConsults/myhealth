@@ -85,6 +85,24 @@ function nextStep({ sets, best, prescription }: Session): { ready: boolean; text
   return { ready: true, text: `All ${planned} sets reached ${top}. ${best.weight > 0 ? "Add weight" : "Make it harder"} next time.` };
 }
 
+// The session that holds the all-time best set; when it's been matched since, the first to reach it.
+// Only sessions measured like the latest one count, as seconds and reps can't be ranked together.
+function bestSession(sessions: Session[]): Session {
+  return sessions
+    .filter((s) => isTimed(s) === isTimed(sessions[0]))
+    .reduceRight((best, s) => (betterSet(best.best, s.best) === s.best ? s : best));
+}
+
+function Headline({ label, session }: { label: string; session: Session }) {
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xl font-bold tabular-nums">{formatSet(session.best)}</p>
+      <p className="text-xs text-muted-foreground">{formatDate(session.date)}</p>
+    </div>
+  );
+}
+
 interface Props {
   log: WorkoutLogEntry[];
 }
@@ -145,11 +163,13 @@ function ProgressionDetails({ sessions }: { sessions: Session[] }) {
 
   return (
     <div className="space-y-5">
-      <div data-testid="latest-session">
-        <p className="text-xs text-muted-foreground">Best set · {formatDate(latest.date)}</p>
-        <p className="text-2xl font-bold tabular-nums">{formatSet(latest.best)}</p>
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <div data-testid="best-set"><Headline label="Best set ever" session={bestSession(sessions)} /></div>
+          <div data-testid="last-session"><Headline label="Last session" session={latest} /></div>
+        </div>
         {latest.prescription && (
-          <p className="text-sm text-muted-foreground">Target {latest.prescription.sets} × {formatTarget(latest.prescription.target)}</p>
+          <p className="text-sm text-muted-foreground mt-3">Target {latest.prescription.sets} × {formatTarget(latest.prescription.target)}</p>
         )}
         {step && <p className={`text-sm mt-1 ${step.ready ? "font-medium text-success" : ""}`}>{step.text}</p>}
       </div>
