@@ -38,7 +38,7 @@ export default function OnboardingPage() {
 
   if (step === "choose") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-background to-muted/30 p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-linear-to-br from-background to-muted/30 p-4">
         <div className="w-full max-w-lg space-y-6 animate-fade-up">
           <div className="text-center space-y-2">
             <div className="flex justify-center mb-3">
@@ -51,13 +51,13 @@ export default function OnboardingPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button type="button" aria-pressed={mode === "guided"} onClick={() => setMode("guided")} className="text-left rounded-xl">
             <Card
-              className={`cursor-pointer transition-all ${
+              className={`h-full transition-all ${
                 mode === "guided" ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""
               }`}
-              onClick={() => setMode("guided")}
             >
-              <CardHeader className="pb-3">
+              <CardHeader>
                 <div className="p-2 w-fit rounded-xl bg-primary/10 mb-2">
                   <Brain className="w-5 h-5 text-primary" />
                 </div>
@@ -67,14 +67,15 @@ export default function OnboardingPage() {
                 </CardDescription>
               </CardHeader>
             </Card>
+            </button>
 
+            <button type="button" aria-pressed={mode === "manual"} onClick={() => setMode("manual")} className="text-left rounded-xl">
             <Card
-              className={`cursor-pointer transition-all ${
+              className={`h-full transition-all ${
                 mode === "manual" ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""
               }`}
-              onClick={() => setMode("manual")}
             >
-              <CardHeader className="pb-3">
+              <CardHeader>
                 <div className="p-2 w-fit rounded-xl bg-muted mb-2">
                   <Dumbbell className="w-5 h-5 text-muted-foreground" />
                 </div>
@@ -84,6 +85,7 @@ export default function OnboardingPage() {
                 </CardDescription>
               </CardHeader>
             </Card>
+            </button>
           </div>
 
           <Button className="w-full" onClick={() => setStep("setup")}>
@@ -95,7 +97,7 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-background to-muted/30 p-4">
+    <div className="min-h-dvh flex items-center justify-center bg-linear-to-br from-background to-muted/30 p-4">
       <Card className="w-full max-w-lg">
         <CardHeader>
           <CardTitle>{mode === "guided" ? "Smart Engine Setup" : "Expert Mode Setup"}</CardTitle>

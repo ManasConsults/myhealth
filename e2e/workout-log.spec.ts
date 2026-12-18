@@ -1,5 +1,6 @@
 import { test, expect } from "./fixtures/auth";
 import type { Page } from "@playwright/test";
+import { confirmDelete } from "./fixtures/confirm-delete";
 
 // Programmatically submit the ad-hoc log dialog form, bypassing button-click
 // instability caused by the exercise name input's 150ms onBlur re-render.
@@ -14,6 +15,7 @@ async function deleteExerciseCard(page: Page, exerciseName: string) {
   });
   // Buttons per set-0 row: Edit (Pencil) then Delete (Trash2) — .last() gives Delete
   await card.getByRole("button").last().click();
+  await confirmDelete(page);
   await expect(page.locator("[data-slot='card-title']", { hasText: exerciseName })).not.toBeVisible();
 }
 

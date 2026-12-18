@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,7 +23,7 @@ import {
   WorkoutPlan,
 } from "@/lib/types";
 import { formatPrescription, formatTarget } from "@/lib/utils";
-import { Check, ChevronDown, ChevronUp, Dumbbell, Moon, Pencil, Plus, Trash2, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Dumbbell, Moon, Pencil, Plus, Zap } from "lucide-react";
 
 const DAYS_OF_WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const DAY_SHORT: Record<string, string> = {
@@ -229,7 +230,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Workout Plans</h3>
+        <h2 className="font-semibold">Workout Plans</h2>
         <Button size="sm" className="gap-1.5" onClick={openSheet}>
           <Plus className="w-4 h-4" />New Plan
         </Button>
@@ -275,7 +276,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                     {trainingDays} training {trainingDays === 1 ? "day" : "days"}
                   </span>
                 </div>
-                <div className="grid grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-7 gap-1 md:gap-1.5">
                   {DAYS_OF_WEEK.map((day) => {
                     const active = day in schedule;
                     const selected = day === selectedDay;
@@ -284,7 +285,8 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                       <button
                         key={day}
                         type="button"
-                        onClick={() => { setSelectedDay(day); setEditingExercise(null); }}
+                        aria-pressed={selected}
+                    onClick={() => { setSelectedDay(day); setEditingExercise(null); }}
                         className={[
                           "flex flex-col items-center gap-0.5 py-2.5 rounded-xl text-xs font-semibold transition-all",
                           selected
@@ -296,8 +298,8 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                       >
                         <span>{DAY_SHORT[day].slice(0, 2)}</span>
                         <span className={[
-                          "text-[9px] font-medium leading-none",
-                          selected ? "text-primary-foreground/70" : active ? "text-primary/60" : "text-muted-foreground/60",
+                          "text-xs font-medium leading-none",
+                          selected ? "text-primary-foreground" : active ? "text-primary" : "text-muted-foreground",
                         ].join(" ")}>
                           {active ? (count > 0 ? `${count}ex` : "on") : "rest"}
                         </span>
@@ -345,8 +347,8 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                   <div className="p-4 space-y-4">
                     {/* Workout label */}
                     <div className="space-y-1.5">
-                      <Label className="text-xs text-muted-foreground">Label <span className="font-normal">(optional)</span></Label>
-                      <Input
+                      <Label htmlFor="day-label" className="text-xs text-muted-foreground">Label <span className="font-normal">(optional)</span></Label>
+                      <Input id="day-label"
                         value={labels[selectedDay] ?? ""}
                         onChange={(e) => setLabels((prev) => ({ ...prev, [selectedDay]: e.target.value }))}
                         placeholder="e.g. Chest, Pull Day, Legs"
@@ -395,12 +397,13 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                     <div className="space-y-3">
                       {/* Type filter chips */}
                       {availableTypes.length > 0 && (
-                        <div className="flex gap-1.5 flex-wrap">
+                        <div className="flex gap-2 flex-wrap">
                           <button
                             type="button"
-                            onClick={() => setActiveCategory(null)}
+                            aria-pressed={activeCategory === null}
+                    onClick={() => setActiveCategory(null)}
                             className={[
-                              "px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                              "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
                               activeCategory === null
                                 ? "bg-foreground text-background border-foreground"
                                 : "bg-transparent text-muted-foreground border-border hover:border-foreground/30 hover:text-foreground",
@@ -412,9 +415,10 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                             <button
                               key={type}
                               type="button"
-                              onClick={() => setActiveCategory(type)}
+                              aria-pressed={activeCategory === type}
+                    onClick={() => setActiveCategory(type)}
                               className={[
-                                "px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                                "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
                                 activeCategory === type
                                   ? "bg-foreground text-background border-foreground"
                                   : "bg-transparent text-muted-foreground border-border hover:border-foreground/30 hover:text-foreground",
@@ -428,16 +432,17 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
 
                       {/* Exercise chips */}
                       {shownExercises.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                           {shownExercises.map((ex) => {
                             const picked = dayExercises.some((e) => e.name === ex.name);
                             return (
                               <button
                                 key={ex.id}
                                 type="button"
-                                onClick={() => toggleExercise(ex.name)}
+                                aria-pressed={picked}
+                    onClick={() => toggleExercise(ex.name)}
                                 className={[
-                                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                                  "inline-flex items-center gap-1.5 min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                                   picked
                                     ? "bg-primary/10 text-primary border-primary/40 shadow-sm"
                                     : "bg-background text-foreground border-border hover:border-primary/30 hover:bg-primary/5",
@@ -467,6 +472,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                           value={customInput}
                           onChange={(e) => setCustomInput(e.target.value)}
                           placeholder="Add custom exercise…"
+                          aria-label="Custom exercise name"
                           className="flex-1 h-11 md:h-9 text-base md:text-sm"
                           onKeyDown={(e) => {
                             if (e.key === "Enter") { e.preventDefault(); addCustomExercise(); }
@@ -476,7 +482,8 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-11 md:h-9 px-3"
+                          className="h-11 md:h-9 min-w-11 px-3"
+                          aria-label="Add custom exercise"
                           onClick={addCustomExercise}
                         >
                           <Plus className="w-4 h-4" />
@@ -489,9 +496,10 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                             <button
                               key={type}
                               type="button"
-                              onClick={() => setCustomType(customType === type ? null : type)}
+                              aria-pressed={customType === type}
+                    onClick={() => setCustomType(customType === type ? null : type)}
                               className={[
-                                "px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+                                "min-h-11 md:min-h-0 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
                                 customType === type
                                   ? "bg-primary text-primary-foreground border-primary"
                                   : "bg-transparent text-muted-foreground border-border hover:border-primary/30 hover:text-foreground",
@@ -553,7 +561,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
 
             return (
               <Card key={plan.id}>
-                <CardHeader className="pb-3 pt-4">
+                <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <CardTitle className="text-sm leading-tight">{plan.name}</CardTitle>
@@ -584,16 +592,12 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-11 md:size-8"
-                        aria-label={`Delete ${plan.name}`}
-                        onClick={() => handleDelete(plan.id)}
+                      <DeleteButton
+                        name={plan.name}
+                        consequence="Workouts you already logged from it stay in your log."
+                        onDelete={() => handleDelete(plan.id)}
                         disabled={isPending}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                      </Button>
+                      />
                     </div>
                   </div>
 
@@ -611,8 +615,8 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                           ].join(" ")}
                         >
                           <span className={[
-                            "text-[10px] font-semibold leading-none",
-                            active ? "text-primary-foreground" : "text-muted-foreground/60",
+                            "text-xs font-semibold leading-none",
+                            active ? "text-primary-foreground" : "text-muted-foreground",
                           ].join(" ")}>
                             {DAY_SHORT[day][0]}
                           </span>
@@ -623,7 +627,7 @@ export function PlanBuilder({ plans, exerciseLibrary, onUpdate }: Props) {
                 </CardHeader>
 
                 {isExpanded && (
-                  <CardContent className="pb-4 pt-0">
+                  <CardContent>
                     <Separator className="mb-3" />
                     <div className="space-y-4" data-testid="plan-details">
                       {plan.notes && <p className="text-xs text-muted-foreground whitespace-pre-line wrap-break-word">{plan.notes}</p>}

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "./fixtures/auth";
 import type { Page } from "@playwright/test";
+import { confirmDelete } from "./fixtures/confirm-delete";
 
 const PLAN = "E2E Test Plan";
 const exerciseRow = (page: Page, name: string) =>
@@ -17,6 +18,7 @@ async function deletePlans(page: Page) {
   const remove = page.getByRole("button", { name: `Delete ${PLAN}`, exact: true });
   for (let left = await remove.count(); left > 0; left--) {
     await remove.first().click();
+    await confirmDelete(page);
     await expect(remove).toHaveCount(left - 1);
   }
 }
@@ -45,6 +47,7 @@ async function deleteExercises(page: Page, entries: number) {
   await expect(rows).toHaveCount(entries * 2);
   for (let left = entries - 1; left >= 0; left--) {
     await rows.last().click();
+    await confirmDelete(page);
     await expect(rows).toHaveCount(left * 2);
   }
 }
@@ -169,6 +172,7 @@ test("a plan keeps targets, instructions, alternatives and supersets, and can be
   await page.getByRole("tab", { name: "Plans" }).click();
   await deletePlans(page);
   await page.reload();
+  await page.getByRole("tab", { name: "Exercise Log" }).click();
   await expect(page.locator("[data-slot='card-title']", { hasText: "E2E Test Routine" })).toHaveText(["E2E Test Routine Squat", "E2E Test Routine Plank", "E2E Test Routine Extension"]);
   await page.getByText(`${PLAN} guidance`).click();
   await expect(page.getByTestId("plan-guidance")).toContainText("Add 2.5 kg once every set hits the top of the range");

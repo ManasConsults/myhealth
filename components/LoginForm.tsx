@@ -75,7 +75,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           </div>
         </div>
         <div>
-          <CardTitle className="text-2xl tracking-tight">MyHealth</CardTitle>
+          <CardTitle className="text-2xl tracking-tight"><h1>MyHealth</h1></CardTitle>
           <CardDescription>Health & Fitness Platform</CardDescription>
         </div>
       </CardHeader>
@@ -164,26 +164,26 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
 
         <p className="text-center text-xs text-muted-foreground">
           New here?{" "}
-          <Link href="/register" className="text-primary underline underline-offset-2">
+          <Link href="/register" className="inline-flex items-center min-h-11 md:min-h-0 text-primary underline underline-offset-2">
             Create an account
           </Link>
         </p>
 
         {process.env.NODE_ENV !== "production" && (
           <div className="rounded-lg bg-muted/60 px-3 py-2.5 space-y-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Demo accounts
             </p>
             {DEMO_CREDENTIALS.map((c) => (
               <div key={c.email} className="flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  className="font-mono text-xs text-foreground text-left hover:text-primary transition-colors"
+                  className="flex-1 min-h-11 md:min-h-0 font-mono text-xs text-foreground text-left hover:text-primary transition-colors"
                   onClick={() => { setEmail(c.email); setPassword(c.password); }}
                 >
                   {c.email}
                 </button>
-                <span className="text-[10px] font-medium text-muted-foreground shrink-0">{c.role}</span>
+                <span className="text-xs font-medium text-muted-foreground shrink-0">{c.role}</span>
               </div>
             ))}
           </div>

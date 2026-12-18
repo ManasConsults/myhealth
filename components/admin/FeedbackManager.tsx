@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Trash2, Save } from "lucide-react";
+import { Save } from "lucide-react";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ import { cn } from "@/lib/utils";
 const STATUS_VARIANTS: Record<FeedbackStatus, string> = {
   pending: "bg-muted text-muted-foreground",
   in_progress: "bg-primary/10 text-primary",
-  resolved: "bg-green-500/10 text-green-600 dark:text-green-400",
+  resolved: "bg-success/10 text-success",
 };
 
 interface Props {
@@ -93,8 +94,8 @@ export function FeedbackManager({ feedback, onUpdate }: Props) {
   }
 
   return (
-    <Table>
-      <TableHeader>
+    <Table className="block lg:table">
+      <TableHeader className="hidden lg:table-header-group">
         <TableRow>
           <TableHead className="w-36">User</TableHead>
           <TableHead className="w-28">Category</TableHead>
@@ -104,12 +105,12 @@ export function FeedbackManager({ feedback, onUpdate }: Props) {
           <TableHead className="w-20 text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="block lg:table-row-group">
         {feedback.map((fb) => {
           const row = merged[fb.id] ?? { status: fb.status, note: fb.adminNote ?? "", dirty: false };
           return (
-            <TableRow key={fb.id}>
-              <TableCell>
+            <TableRow key={fb.id} className="flex flex-wrap items-center lg:table-row">
+              <TableCell className="flex-1 min-w-0">
                 <p className="text-sm font-medium">{fb.username}</p>
                 <p className="text-xs text-muted-foreground">
                   {new Date(fb.createdAt).toLocaleDateString()}
@@ -122,7 +123,7 @@ export function FeedbackManager({ feedback, onUpdate }: Props) {
                 </span>
               </TableCell>
 
-              <TableCell className="max-w-xs whitespace-normal">
+              <TableCell className="basis-full lg:max-w-xs whitespace-normal wrap-anywhere">
                 <p className="text-sm font-medium">{fb.title}</p>
                 <p className="text-xs text-muted-foreground line-clamp-2">{fb.message}</p>
               </TableCell>
@@ -132,11 +133,11 @@ export function FeedbackManager({ feedback, onUpdate }: Props) {
                   value={row.status}
                   onValueChange={(v) => setStatus(fb.id, v as FeedbackStatus)}
                 >
-                  <SelectTrigger className="h-11 md:h-7 text-base md:text-xs w-32">
+                  <SelectTrigger aria-label={`Status of ${fb.title}`} className="h-11 md:h-7 text-base md:text-xs w-32">
                     <SelectValue>
                       <span
                         className={cn(
-                          "text-[10px] font-medium px-1.5 py-0.5 rounded-full",
+                          "text-xs font-medium px-1.5 py-0.5 rounded-full",
                           STATUS_VARIANTS[row.status]
                         )}
                       >
@@ -154,16 +155,17 @@ export function FeedbackManager({ feedback, onUpdate }: Props) {
                 </Select>
               </TableCell>
 
-              <TableCell className="max-w-xs">
+              <TableCell className="order-last lg:order-none basis-full lg:max-w-xs">
                 <Input
                   placeholder="Admin note (optional)"
+                  aria-label="Admin note"
                   className="h-11 md:h-7 text-base md:text-xs"
                   value={row.note}
                   onChange={(e) => setNote(fb.id, e.target.value)}
                 />
               </TableCell>
 
-              <TableCell className="text-right">
+              <TableCell className="ml-auto text-right">
                 <div className="flex items-center justify-end gap-1">
                   {row.dirty && (
                     <Button
@@ -177,16 +179,12 @@ export function FeedbackManager({ feedback, onUpdate }: Props) {
                       <Save className="w-4 h-4" />
                     </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-11 md:size-8 text-muted-foreground hover:text-destructive"
-                    onClick={() => handleDelete(fb.id)}
-                    disabled={isPending}
-                    aria-label="Delete feedback"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                  <DeleteButton
+                          name={`"${fb.title}"`}
+                          consequence="The message and any reply will be removed."
+                          onDelete={() => handleDelete(fb.id)}
+                          disabled={isPending}
+                        />
                 </div>
               </TableCell>
             </TableRow>

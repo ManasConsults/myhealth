@@ -5,12 +5,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FoodLog } from "@/components/diet/FoodLog";
 import { NutritionPlanner } from "@/components/diet/NutritionPlanner";
 import { NutritionReports } from "@/components/diet/NutritionReports";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
+import { useTabParam } from "@/hooks/useTabParam";
 import { useAuth } from "@/lib/auth-context";
 import { fetchFoodLog, fetchNutritionPlans, fetchWaterLog } from "@/lib/actions";
 import { FoodEntry, NutritionPlan, WaterEntry } from "@/lib/types";
 
 export default function NutritionPage() {
   const { user } = useAuth();
+  const [tab, setTab] = useTabParam(["log", "plans", "reports"]);
+  const [loaded, setLoaded] = useState(false);
   const [allEntries, setAllEntries] = useState<FoodEntry[]>([]);
   const [waterLog, setWaterLog] = useState<WaterEntry[]>([]);
   const [plans, setPlans] = useState<NutritionPlan[]>([]);
@@ -33,9 +37,7 @@ export default function NutritionPage() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reloadFood();
-    void reloadWater();
-    void reloadPlans();
+    void Promise.all([reloadFood(), reloadWater(), reloadPlans()]).finally(() => setLoaded(true));
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user) return null;
@@ -47,7 +49,7 @@ export default function NutritionPage() {
         <p className="text-muted-foreground text-sm">Track your meals and build nutrition plans</p>
       </div>
 
-      <Tabs defaultValue="log">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="w-full sm:w-fit">
           <TabsTrigger value="log" className="flex-1 sm:flex-none">Food Log</TabsTrigger>
           <TabsTrigger value="plans" className="flex-1 sm:flex-none">Plans</TabsTrigger>
@@ -55,25 +57,31 @@ export default function NutritionPage() {
         </TabsList>
 
         <TabsContent value="log" className="mt-4">
-          <FoodLog
+          {loaded ? (
+            <FoodLog
             allEntries={allEntries}
             waterLog={waterLog}
             plans={plans}
             macroTargets={user.macroTargets}
             onUpdate={reloadAll}
           />
+          ) : <LoadingSkeleton />}
         </TabsContent>
 
         <TabsContent value="plans" className="mt-4">
-          <NutritionPlanner plans={plans} onUpdate={reloadPlans} />
+          {loaded ? (
+            <NutritionPlanner plans={plans} onUpdate={reloadPlans} />
+          ) : <LoadingSkeleton />}
         </TabsContent>
 
         <TabsContent value="reports" className="mt-4">
-          <NutritionReports
+          {loaded ? (
+            <NutritionReports
             allEntries={allEntries}
             waterLog={waterLog}
             macroTargets={user.macroTargets}
           />
+          ) : <LoadingSkeleton />}
         </TabsContent>
       </Tabs>
     </div>

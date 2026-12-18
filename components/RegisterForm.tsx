@@ -76,9 +76,7 @@ export function RegisterForm({ pendingStatus, googleEnabled }: Props) {
               ? "Please register with an email and password instead."
               : "Please contact an administrator if you think this is a mistake."}
           </p>
-          <Link href="/">
-            <Button variant="outline" className="w-full">Back to sign in</Button>
-          </Link>
+          <Button variant="outline" className="w-full" nativeButton={false} render={<Link href="/" />}>Back to sign in</Button>
         </CardContent>
       </Card>
     );
@@ -94,7 +92,7 @@ export function RegisterForm({ pendingStatus, googleEnabled }: Props) {
             </div>
           </div>
           <div>
-            <CardTitle className="text-2xl tracking-tight">Request sent</CardTitle>
+            <CardTitle className="text-2xl tracking-tight"><h1>Request sent</h1></CardTitle>
             <CardDescription>Your account is pending admin approval.</CardDescription>
           </div>
         </CardHeader>
@@ -103,9 +101,7 @@ export function RegisterForm({ pendingStatus, googleEnabled }: Props) {
             You&apos;ll be able to sign in once an admin approves your account. This typically
             takes less than 24 hours.
           </p>
-          <Link href="/">
-            <Button variant="outline" className="w-full">Back to sign in</Button>
-          </Link>
+          <Button variant="outline" className="w-full" nativeButton={false} render={<Link href="/" />}>Back to sign in</Button>
         </CardContent>
       </Card>
     );
@@ -120,7 +116,7 @@ export function RegisterForm({ pendingStatus, googleEnabled }: Props) {
           </div>
         </div>
         <div>
-          <CardTitle className="text-2xl tracking-tight">Create account</CardTitle>
+          <CardTitle className="text-2xl tracking-tight"><h1>Create account</h1></CardTitle>
           <CardDescription>MyHealth — Health & Fitness Platform</CardDescription>
         </div>
       </CardHeader>
@@ -252,7 +248,7 @@ export function RegisterForm({ pendingStatus, googleEnabled }: Props) {
 
         <p className="text-center text-xs text-muted-foreground">
           Already have an account?{" "}
-          <Link href="/" className="text-primary underline underline-offset-2">
+          <Link href="/" className="inline-flex items-center justify-center min-w-11 md:min-w-0 min-h-11 md:min-h-0 text-primary underline underline-offset-2">
             Sign in
           </Link>
         </p>

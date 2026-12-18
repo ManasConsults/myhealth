@@ -59,7 +59,7 @@ function TargetFields({ target, onChange }: { target: ExerciseTarget; onChange: 
         <NumberField label={`Min ${target.unit}`} value={target.min} onChange={(min) => onChange({ ...target, min })} required />
         <NumberField label={`Max ${target.unit}`} value={target.max} onChange={(max) => onChange({ ...target, max })} required />
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {(["reps", "seconds"] as const).map((unit) => (
           <button key={unit} type="button" aria-pressed={target.unit === unit} onClick={() => onChange({ ...target, unit })} className={chipCls(target.unit === unit)}>
             {unit === "reps" ? "Reps" : "Seconds"}
@@ -237,7 +237,7 @@ export function PlanExerciseEditor({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onMove(-1)} disabled={isFirst}>
               <ArrowUp className="w-3.5 h-3.5" />Move up
             </Button>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { DeleteButton } from "@/components/DeleteButton";
+import { MealIcon } from "@/components/diet/MealIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +25,7 @@ import {
   gramsFromUnit,
   isVariableUnit,
 } from "@/lib/types";
-import { Check, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Salad, Search, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Salad, Search, X } from "lucide-react";
 
 // ── Food library ─────────────────────────────────────────────────────────────
 
@@ -64,13 +66,6 @@ const FOOD_LIBRARY: Record<LibraryCategory, NutritionPlanFood[]> = {
     { name: "Salad (no dressing)", calories: 30, protein: 2, carbs: 5, fat: 0 },
     { name: "Orange juice (200ml)", calories: 88, protein: 1, carbs: 21, fat: 0 },
   ],
-};
-
-const MEAL_ICONS: Record<MealType, string> = {
-  breakfast: "🌅",
-  lunch: "☀️",
-  snacks: "🍎",
-  dinner: "🌙",
 };
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -290,7 +285,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold">Nutrition Plans</h3>
+        <h2 className="font-semibold">Nutrition Plans</h2>
         <Button size="sm" className="gap-1.5" onClick={openSheet}>
           <Plus className="w-4 h-4" />New Plan
         </Button>
@@ -308,8 +303,8 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
 
               {/* Plan name */}
               <div className="space-y-1.5">
-                <Label>Plan Name</Label>
-                <Input
+                <Label htmlFor="nutrition-plan-name">Plan Name</Label>
+                <Input id="nutrition-plan-name"
                   value={planName}
                   onChange={(e) => setPlanName(e.target.value)}
                   placeholder="e.g. Muscle Gain Day, Cut Day"
@@ -335,7 +330,8 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                       <button
                         key={meal}
                         type="button"
-                        onClick={() => setSelectedMeal(meal)}
+                        aria-pressed={selectedMeal === meal}
+                    onClick={() => setSelectedMeal(meal)}
                         className={[
                           "flex flex-col items-center gap-0.5 py-2.5 rounded-xl text-xs font-semibold transition-all",
                           selectedMeal === meal
@@ -345,11 +341,11 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                             : "bg-muted text-muted-foreground hover:bg-muted/70",
                         ].join(" ")}
                       >
-                        <span className="text-base leading-none">{MEAL_ICONS[meal]}</span>
-                        <span className="mt-0.5">{MEAL_LABELS[meal].slice(0, 5)}</span>
+                        <MealIcon meal={meal} />
+                        <span className="mt-0.5">{MEAL_LABELS[meal]}</span>
                         <span className={[
-                          "text-[9px] font-medium leading-none",
-                          selectedMeal === meal ? "text-primary-foreground/70" : count > 0 ? "text-primary/60" : "text-muted-foreground/60",
+                          "text-xs font-medium leading-none",
+                          selectedMeal === meal ? "text-primary-foreground" : count > 0 ? "text-primary" : "text-muted-foreground",
                         ].join(" ")}>
                           {count > 0 ? `${cal}kcal` : "empty"}
                         </span>
@@ -364,7 +360,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                 {/* Meal header */}
                 <div className="flex items-center justify-between px-4 py-3 bg-card border-b">
                   <div>
-                    <p className="text-sm font-semibold">{MEAL_ICONS[selectedMeal]} {MEAL_LABELS[selectedMeal]}</p>
+                    <p className="text-sm font-semibold flex items-center gap-1.5"><MealIcon meal={selectedMeal} className="text-primary" />{MEAL_LABELS[selectedMeal]}</p>
                     <p className="text-xs text-muted-foreground leading-none mt-0.5">
                       {selectedFoods.length} item{selectedFoods.length !== 1 ? "s" : ""}
                       {selectedFoods.length > 0 && ` · ${mealCalories(selectedFoods)} kcal`}
@@ -380,14 +376,15 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                         <div key={idx} className="flex items-center gap-2 rounded-lg bg-card border px-3 py-2">
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-medium truncate">{food.name}</p>
-                            <p className="text-[10px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {food.calories} kcal · {food.protein}g P · {food.carbs}g C · {food.fat}g F
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => removeFoodFromMeal(selectedMeal, idx)}
-                            className="w-5 h-5 flex items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
+                            aria-label={`Remove ${food.name}`}
+                            className="size-11 md:size-5 -my-1 -mr-2 md:m-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -410,6 +407,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                         value={searchQuery}
                         onChange={(e) => { setSearchQuery(e.target.value); cancelSearchFood(); }}
                         placeholder="Search food database…"
+                            aria-label="Search food database"
                         className="pl-8 pr-11 h-11 md:h-9 text-base md:text-sm"
                       />
                       {isSearching ? (
@@ -418,6 +416,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                         <button
                           type="button"
                           onClick={() => { setSearchQuery(""); setSearchResults([]); }}
+                          aria-label="Clear search"
                           className="absolute right-0 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center"
                         >
                           <X className="w-3.5 h-3.5 text-muted-foreground" />
@@ -436,9 +435,9 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                             className="w-full text-left px-3 py-2 hover:bg-muted transition-colors border-b last:border-b-0"
                           >
                             <p className="text-xs font-medium truncate">{food.name}</p>
-                            <p className="text-[10px] text-muted-foreground">
+                            <p className="text-xs text-muted-foreground">
                               {Math.round(food.calories)} kcal · {food.protein.toFixed(1)}g P · {food.carbs.toFixed(1)}g C · {food.fat.toFixed(1)}g F
-                              <span className="ml-1 opacity-50">per 100g</span>
+                              <span className="ml-1">per 100g</span>
                             </p>
                           </button>
                         ))}
@@ -453,17 +452,20 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                           onChange={(e) => setPendingFoodName(e.target.value)}
                           className="h-11 md:h-8 text-base md:text-xs"
                           placeholder="Food name"
+                            aria-label="Food name"
                         />
                         <div className="flex items-center gap-2">
                           <Input
                             type="number"
                             min={0.1}
                             step="any"
+                            aria-label="Quantity"
                             value={pendingQty}
                             onChange={(e) => setPendingQty(e.target.value)}
                             className="h-11 md:h-7 text-base md:text-xs w-16"
                           />
                           <select
+                            aria-label="Unit"
                             value={pendingUnit}
                             onChange={(e) => {
                               const u = e.target.value as FoodUnit;
@@ -481,11 +483,11 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                           const grams = gramsFromUnit(parseFloat(pendingQty || "0"), pendingUnit, parseFloat(pendingGramsPerUnit));
                           const f = grams / 100;
                           return (
-                            <div className="flex gap-3 text-[10px] font-medium px-0.5">
+                            <div className="flex gap-3 text-xs font-medium px-0.5">
                               <span className="text-foreground">{Math.round(pendingFood.calories * f)} kcal</span>
-                              <span className="text-blue-500">{(pendingFood.protein * f).toFixed(1)}g P</span>
-                              <span className="text-amber-500">{(pendingFood.carbs * f).toFixed(1)}g C</span>
-                              <span className="text-red-500">{(pendingFood.fat * f).toFixed(1)}g F</span>
+                              <span className="text-muted-foreground">{(pendingFood.protein * f).toFixed(1)}g P</span>
+                              <span className="text-muted-foreground">{(pendingFood.carbs * f).toFixed(1)}g C</span>
+                              <span className="text-muted-foreground">{(pendingFood.fat * f).toFixed(1)}g F</span>
                             </div>
                           );
                         })()}
@@ -516,14 +518,15 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                   {/* Quick-pick library — hidden while search is active */}
                   {!searchQuery && !pendingFood && (
                     <div className="space-y-3">
-                      <div className="flex gap-1.5 flex-wrap">
+                      <div className="flex gap-2 flex-wrap">
                         {(Object.keys(FOOD_LIBRARY) as LibraryCategory[]).map((cat) => (
                           <button
                             key={cat}
                             type="button"
-                            onClick={() => setActiveCategory(cat)}
+                            aria-pressed={activeCategory === cat}
+                    onClick={() => setActiveCategory(cat)}
                             className={[
-                              "px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                              "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
                               activeCategory === cat
                                 ? "bg-foreground text-background border-foreground"
                                 : "bg-transparent text-muted-foreground border-border hover:border-foreground/30 hover:text-foreground",
@@ -533,16 +536,17 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                           </button>
                         ))}
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {FOOD_LIBRARY[activeCategory].map((food) => {
                           const picked = selectedFoods.some((f) => f.name === food.name);
                           return (
                             <button
                               key={food.name}
                               type="button"
-                              onClick={() => toggleLibraryFood(food)}
+                              aria-pressed={picked}
+                    onClick={() => toggleLibraryFood(food)}
                               className={[
-                                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
+                                "inline-flex items-center gap-1.5 min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all",
                                 picked
                                   ? "bg-primary/10 text-primary border-primary/40 shadow-sm"
                                   : "bg-background text-foreground border-border hover:border-primary/30 hover:bg-primary/5",
@@ -550,7 +554,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                             >
                               {picked && <Check className="w-3 h-3 shrink-0" />}
                               <span>{food.name}</span>
-                              <span className="text-[10px] opacity-60">{food.calories}kcal</span>
+                              <span className="text-xs font-normal">{food.calories}kcal</span>
                             </button>
                           );
                         })}
@@ -568,26 +572,27 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                           value={customName}
                           onChange={(e) => setCustomName(e.target.value)}
                           placeholder="Food name"
+                            aria-label="Food name"
                           className="h-11 md:h-9 text-base md:text-sm"
                           required
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-1">
-                          <Label className="text-xs">Calories</Label>
-                          <Input type="number" min={0} value={customCal} onChange={(e) => setCustomCal(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" required />
+                          <Label className="text-xs" htmlFor="custom-calories">Calories</Label>
+                          <Input id="custom-calories" type="number" min={0} value={customCal} onChange={(e) => setCustomCal(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" required />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Protein (g)</Label>
-                          <Input type="number" min={0} step="0.1" value={customProtein} onChange={(e) => setCustomProtein(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" />
+                          <Label className="text-xs" htmlFor="custom-protein">Protein (g)</Label>
+                          <Input id="custom-protein" type="number" min={0} step="0.1" value={customProtein} onChange={(e) => setCustomProtein(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Carbs (g)</Label>
-                          <Input type="number" min={0} step="0.1" value={customCarbs} onChange={(e) => setCustomCarbs(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" />
+                          <Label className="text-xs" htmlFor="custom-carbs">Carbs (g)</Label>
+                          <Input id="custom-carbs" type="number" min={0} step="0.1" value={customCarbs} onChange={(e) => setCustomCarbs(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Fat (g)</Label>
-                          <Input type="number" min={0} step="0.1" value={customFat} onChange={(e) => setCustomFat(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" />
+                          <Label className="text-xs" htmlFor="custom-fat">Fat (g)</Label>
+                          <Input id="custom-fat" type="number" min={0} step="0.1" value={customFat} onChange={(e) => setCustomFat(e.target.value)} className="h-11 md:h-8 text-base md:text-sm" />
                         </div>
                       </div>
                       <div className="flex gap-2">
@@ -599,7 +604,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                     <button
                       type="button"
                       onClick={() => setShowCustom(true)}
-                      className="flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
+                      className="min-h-11 md:min-h-0 -my-2 md:my-0 flex items-center gap-1 text-xs font-medium text-primary hover:text-primary/80 transition-colors"
                     >
                       <Plus className="w-3 h-3" />Add custom food
                     </button>
@@ -659,7 +664,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
 
             return (
               <Card key={plan.id}>
-                <CardHeader className="pb-3 pt-4">
+                <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <CardTitle className="text-sm leading-tight">{plan.name}</CardTitle>
@@ -673,6 +678,7 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-11 md:size-8"
+                        aria-label={`${isExpanded ? "Hide" : "Show"} ${plan.name}`}
                         onClick={() => setExpandedPlan(isExpanded ? null : plan.id)}
                       >
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -681,20 +687,18 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-11 md:size-8"
+                        aria-label={`Edit ${plan.name}`}
                         onClick={() => openEditSheet(plan)}
                         disabled={isPending}
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-11 md:size-8"
-                        onClick={() => handleDelete(plan.id)}
+                      <DeleteButton
+                        name={plan.name}
+                        consequence="Foods you already logged from it stay in your log."
+                        onDelete={() => handleDelete(plan.id)}
                         disabled={isPending}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                      </Button>
+                      />
                     </div>
                   </div>
 
@@ -712,8 +716,8 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                           ].join(" ")}
                         >
                           <span className={[
-                            "text-[10px] leading-none",
-                            pm ? "text-primary-foreground/90" : "text-muted-foreground/50",
+                            "text-xs leading-none",
+                            pm ? "text-primary-foreground" : "text-muted-foreground",
                           ].join(" ")}>
                             {MEAL_LABELS[meal][0]}
                           </span>
@@ -724,14 +728,14 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                 </CardHeader>
 
                 {isExpanded && (
-                  <CardContent className="pb-4 pt-0">
+                  <CardContent>
                     <Separator className="mb-3" />
                     <div className="space-y-4">
                       {plan.meals.map((m) => (
                         <div key={m.type} className="space-y-1.5">
                           <div className="flex items-center gap-2">
                             <div className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                            <p className="text-xs font-semibold">{MEAL_ICONS[m.type]} {MEAL_LABELS[m.type]}</p>
+                            <p className="text-xs font-semibold flex items-center gap-1.5"><MealIcon meal={m.type} className="w-3.5 h-3.5" />{MEAL_LABELS[m.type]}</p>
                             <span className="text-xs text-muted-foreground">
                               {mealCalories(m.foods)} kcal
                             </span>
@@ -739,8 +743,8 @@ export function NutritionPlanner({ plans, onUpdate }: Props) {
                           <div className="pl-3.5 space-y-0.5">
                             {m.foods.map((f, i) => (
                               <div key={i} className="flex items-center gap-2">
-                                <p className="text-xs text-foreground flex-1 min-w-0 truncate">{f.name}</p>
-                                <Badge variant="outline" className="text-[10px] font-normal shrink-0">
+                                <p className="text-xs text-foreground flex-1 min-w-0 wrap-break-word">{f.name}</p>
+                                <Badge variant="outline" className="text-xs font-normal shrink-0">
                                   {f.calories} kcal
                                 </Badge>
                               </div>

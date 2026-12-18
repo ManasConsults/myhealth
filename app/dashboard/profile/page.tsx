@@ -12,6 +12,7 @@ import { ManualSetup } from "@/components/onboarding/ManualSetup";
 import { ColorPicker } from "@/components/ColorPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ExportForAI } from "@/components/ExportForAI";
+import { LoadingSkeleton } from "@/components/LoadingSkeleton";
 import { useAuth } from "@/lib/auth-context";
 import { fetchSettings, setPlanningMode, updateFullName } from "@/lib/actions";
 import { ActivityLevel, GlobalSettings, GOAL_LABELS, PlanningMode } from "@/lib/types";
@@ -38,7 +39,8 @@ export default function ProfilePage() {
     void fetchSettings().then(setSettings);
   }, []);
 
-  if (!user || !settings) return null;
+  if (!user) return null;
+  if (!settings) return <div className="max-w-2xl mx-auto"><LoadingSkeleton /></div>;
 
   function handleModeSwitch(mode: PlanningMode) {
     if (!user) return;
@@ -84,7 +86,7 @@ export default function ProfilePage() {
 
       {/* Account info */}
       <Card>
-        <CardContent className="pt-6 pb-5">
+        <CardContent>
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl shrink-0 select-none">
               {user.username.charAt(0).toUpperCase()}
@@ -105,6 +107,7 @@ export default function ProfilePage() {
                         if (e.key === "Escape") cancelEditingName();
                       }}
                       placeholder="Your full name"
+                      aria-label="Full name"
                       className="h-11 md:h-8 text-base md:text-sm"
                       autoFocus
                     />
@@ -140,7 +143,7 @@ export default function ProfilePage() {
 
       {/* Metrics & targets */}
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-medium">Metrics & Goals</CardTitle>
             <Button
@@ -152,7 +155,7 @@ export default function ProfilePage() {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="pb-5">
+        <CardContent>
           {hasProfile ? (
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -191,10 +194,10 @@ export default function ProfilePage() {
       {/* Edit / setup form */}
       {showEditForm && (
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader>
             <CardTitle className="text-sm font-medium">Update Metrics & Targets</CardTitle>
           </CardHeader>
-          <CardContent className="pb-4">
+          <CardContent>
             <Tabs defaultValue={user.planningMode}>
               <TabsList className="w-full mb-4">
                 <TabsTrigger value="guided" className="flex-1">Guided</TabsTrigger>
@@ -221,13 +224,13 @@ export default function ProfilePage() {
 
       {/* Planning Mode */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-medium">Planning Mode</CardTitle>
             <Badge variant="outline" className="capitalize">{user.planningMode}</Badge>
           </div>
         </CardHeader>
-        <CardContent className="pb-4">
+        <CardContent>
           <div className="grid grid-cols-2 gap-3">
             <Button
               variant={user.planningMode === "guided" ? "default" : "outline"}
@@ -236,7 +239,7 @@ export default function ProfilePage() {
               disabled={isPending}
             >
               <span className="font-medium text-sm">Smart Engine</span>
-              <span className="text-xs opacity-70">Auto-calculate targets</span>
+              <span className="text-xs font-normal">Auto-calculate targets</span>
             </Button>
             <Button
               variant={user.planningMode === "manual" ? "default" : "outline"}
@@ -245,7 +248,7 @@ export default function ProfilePage() {
               disabled={isPending}
             >
               <span className="font-medium text-sm">Expert Mode</span>
-              <span className="text-xs opacity-70">Set your own targets</span>
+              <span className="text-xs font-normal">Set your own targets</span>
             </Button>
           </div>
         </CardContent>
@@ -255,10 +258,10 @@ export default function ProfilePage() {
 
       {/* Appearance */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader>
           <CardTitle className="text-sm font-medium">Appearance</CardTitle>
         </CardHeader>
-        <CardContent className="pb-5 space-y-5">
+        <CardContent className="space-y-5">
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">Colour theme</p>
             <ColorPicker />

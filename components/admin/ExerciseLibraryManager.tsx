@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { DeleteButton } from "@/components/DeleteButton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -92,7 +93,8 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <Input
-          placeholder="Search by name or muscle group…"
+          placeholder="Search exercises…"
+          aria-label="Search by name or muscle group"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="max-w-xs"
@@ -109,8 +111,8 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 mt-2">
             <div className="space-y-1.5">
-              <Label>Name</Label>
-              <Input
+              <Label htmlFor="library-name">Name</Label>
+              <Input id="library-name"
                 value={form.name}
                 onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                 placeholder="e.g. Bench Press"
@@ -118,11 +120,11 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>
+              <Label htmlFor="library-muscle">
                 Muscle Group{" "}
                 <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
-              <Input
+              <Input id="library-muscle"
                 value={form.muscleGroup}
                 onChange={(e) => setForm((p) => ({ ...p, muscleGroup: e.target.value }))}
                 placeholder="e.g. Chest"
@@ -133,14 +135,15 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
                 Type{" "}
                 <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
-              <div className="flex gap-1.5 flex-wrap">
+              <div className="flex gap-2 flex-wrap">
                 {EXERCISE_TYPE_OPTIONS.map((type) => (
                   <button
                     key={type}
                     type="button"
+                    aria-pressed={form.type === type}
                     onClick={() => setForm((p) => ({ ...p, type: p.type === type ? null : type }))}
                     className={[
-                      "px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
+                      "min-w-11 min-h-11 md:min-h-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all border",
                       form.type === type
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-transparent text-muted-foreground border-border hover:border-primary/30 hover:text-foreground",
@@ -152,11 +155,11 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>
+              <Label htmlFor="library-instructions">
                 Instructions{" "}
                 <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
-              <Textarea
+              <Textarea id="library-instructions"
                 value={form.instructions}
                 onChange={(e) => setForm((p) => ({ ...p, instructions: e.target.value }))}
                 placeholder="Form cues, notes…"
@@ -188,7 +191,7 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
             <TableBody>
               {filtered.map((ex) => (
                 <TableRow key={ex.id}>
-                  <TableCell>
+                  <TableCell className="whitespace-normal">
                     <p className="font-medium text-sm">{ex.name}</p>
                     <p className="text-xs text-muted-foreground sm:hidden">{ex.muscleGroup || "—"}</p>
                   </TableCell>
@@ -210,20 +213,19 @@ export function ExerciseLibraryManager({ library, onUpdate }: Props) {
                         variant="ghost"
                         size="icon"
                         className="size-11 md:size-7"
+                        aria-label={`Edit ${ex.name}`}
                         onClick={() => openEdit(ex)}
                         disabled={isPending}
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
+                      <DeleteButton
+                        name={ex.name}
+                        consequence="It will be removed from the library for everyone."
                         className="size-11 md:size-7"
-                        onClick={() => handleDelete(ex.id)}
+                        onDelete={() => handleDelete(ex.id)}
                         disabled={isPending}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                      </Button>
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
